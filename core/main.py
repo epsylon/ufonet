@@ -1966,6 +1966,115 @@ class UFONet(object):
                 return
                 return #sys.exit(2)
 
+        # decentralized sharing pass (opt-in p2p flags; runs after the attack
+        # flow, like the legacy --download-nodes did, so merged rosters are
+        # used by the next run)
+        _p2p_requested = bool(getattr(options, 'magnets', None) or getattr(options, 'p2p_sync', False) or getattr(options, 'share_torrent', False) or getattr(options, 'discover_peers', False) or getattr(options, 'deploy_agent', None))
+        if _p2p_requested:
+            try:
+                self._run_p2p_pass(options)
+            except Exception:
+                if DEBUG == True:
+                    traceback.print_exc()
+                print("[Error] [AI] Something wrong on the decentralized sharing pass -> [Exiting!]\n")
+                return
+
+    # decentralized sharing pass: magnets -> shared_bots/ -> merged botnet lists
+    def _run_p2p_pass(self, options):
+        """Opt-in decentralized sharing: the successor of the old hardcoded-blackhole.
+
+        Peers publish rosters as gzip blobs over the I2P torrent swarm and this
+        node merges what it downloads; .i2p peers are dialled through the router's
+        HTTP proxy. Runs after the attack flow (like the legacy --download-nodes
+        did), so freshly merged rosters are used by the next run.
+        """
+        from .p2p import torrent as _torrent, swarm as _swarm
+        from .p2p.discovery import discover_peers, save_peers, PEERS_FILE
+        from .p2p.agent import (MANIFEST_NAME, PAYLOAD_DIR, load_manifest,
+                                verify_manifest, redeploy)
+
+        self.banner()
+        print("\n[AI] Decentralized sharing pass (I2P + magnet torrents)...\n")
+        print('='*22 + '\n')
+
+        shared_dir = getattr(options, 'p2p_dir', None) or _swarm.SHARED_DIR
+
+        # -- router console client ------------------------------------------
+        router = _torrent.I2PRouter(
+            getattr(options, 'i2p_router', None) or _torrent.I2P_ROUTER_URL,
+            http_proxy=getattr(options, 'i2p_proxy', None) or _torrent.I2P_HTTP_PROXY,
+            auth=getattr(options, 'i2p_router_auth', None) or '',
+        )
+
+        # -- 1) magnets into i2psnark ----------------------------------------
+        for magnet_file in (getattr(options, 'magnets', None) or []):
+            if not router.reachable():
+                print("[Info] [AI] [P2P] I2P router console not reachable at: '"+router.base_url+"' -> [skipping magnets!]\n")
+                break
+            if not router.wait_ready(5.0):
+                print("[Info] [AI] [P2P] I2P router still integrating -> magnets will be added on the next pass\n")
+                break
+            _results = _swarm.sync_magnets(router, magnet_file)
+            _added = [r for r in _results if r.ok]
+            print("[Info] [AI] [P2P] Magnets from '"+str(magnet_file)+"': "+str(len(_added))+" added / "+str(len(_results))+" total\n")
+
+        # -- 2) publish local rosters for peers ------------------------------
+        if getattr(options, 'share_torrent', False):
+            _published = 0
+            for _category, _path in self.settings.BOTNET_FILES.items():
+                _entries = _roster.read_entries(_path)
+                if _swarm.publish_snapshot(shared_dir, _category, _entries):
+                    _published += 1
+            print("[Info] [AI] [P2P] Published "+str(_published)+" roster snapshot(s) into: '"+shared_dir+"'\n")
+            print("[Info] [AI] [P2P] Seed that folder in i2psnark and share the magnet link(s) with your peers\n")
+
+        # -- 3) merge downloaded rosters ------------------------------------
+        if getattr(options, 'p2p_sync', False):
+            _incoming = _swarm.scan_shared(shared_dir)
+            if not _incoming:
+                print("[Info] [AI] [P2P] No shared rosters found in: '"+shared_dir+"' -> [nothing to merge!]\n")
+            else:
+                _paths = dict(self.settings.BOTNET_FILES)
+                _preview = _swarm.merge_into_army(_paths, _incoming, dry_run=True)
+                _total = sum(_preview.values())
+                print("[Info] [AI] [P2P] Found "+str(len(_incoming))+" shared roster(s) with "+str(_total)+" new entry(ies)\n")
+                _go = _total > 0
+                if _go and not self.options.forceyes:
+                    _reply = input("[AI] Merge them into the local botnet lists? (Y/n)\n")
+                    _go = not (_reply == "n" or _reply == "N")
+                if _go:
+                    _merged = _swarm.merge_into_army(_paths, _incoming, dry_run=False)
+                    for _category, _n in _merged.items():
+                        print("   - "+_category+": "+str(_n)+" new")
+                    self.trans_zombies = self.trans_zombies + sum(_merged.values()) # update trans stats (p2p sharing)
+                    print("")
+                elif _total == 0:
+                    print("[Info] [AI] [P2P] Local lists are already up to date\n")
+
+        # -- 4) peer discovery ----------------------------------------------
+        if getattr(options, 'discover_peers', False):
+            _peers = discover_peers(nodes_file=self.nodes_file, globalnet_file=self.globalnet_file, key=self.crypto_key)
+            _peers_file = getattr(options, 'peers_file', None) or PEERS_FILE
+            save_peers(_peers_file, _peers)
+            print("[Info] [AI] [P2P] Discovered "+str(len(_peers))+" peer(s) (clearnet + .i2p) -> saved to: '"+_peers_file+"'\n")
+
+        # -- 5) signed payload auto-redeploy --------------------------------
+        _agent_dir = getattr(options, 'deploy_agent', None)
+        if _agent_dir:
+            _manifest_file = getattr(options, 'manifest', None) or os.path.join(_agent_dir, MANIFEST_NAME)
+            _key = getattr(options, 'manifest_key', None) or self.crypto_key
+            _manifest, _signature = load_manifest(_manifest_file)
+            if not _manifest:
+                print("[Error] [AI] [P2P] No readable manifest at: '"+str(_manifest_file)+"' -> [Aborting agent pass!]\n")
+            elif not verify_manifest(_manifest, _key, _signature):
+                print("[Error] [AI] [P2P] Manifest signature check FAILED -> refusing to deploy anything\n")
+            else:
+                _report = redeploy(_agent_dir, _manifest, _key, signature=_signature)
+                if _report.get('ok'):
+                    print("[Info] [AI] [P2P] Agent redeploy: "+str(_report.get('verified', 0))+" payload(s) verified and installed into: '"+_agent_dir+"'\n")
+                else:
+                    print("[Info] [AI] [P2P] Agent redeploy failed ("+str(_report.get('reason', 'unknown'))+")\n")
+
     # starting new zombie thread
     def connect_zombies(self, zombie):
         max_alive = (self.options.threads or 5) + 50

@@ -301,6 +301,20 @@ def build_parser():
     group8.add_argument("--overlap", dest="overlap", help="[ DoS] 'IP-OVERLAP flood' (ex: --overlap 101)", metavar="N")
     group8.add_argument("--pinger", dest="pinger", help="[ DoS] 'ICMP flood' (ex: --pinger 101)", metavar="N")
     group8.add_argument("--ufoudp", dest="ufoudp", help="[ DoS] 'UDP flood' (ex: --ufoudp 101)", metavar="N")
+    group10 = parser.add_argument_group("*Decentralized (p2p)*")
+    group10.add_argument("--magnet", dest="magnets", action="append", metavar="FILE", help="Load magnet link(s) file into the swarm sync (one per line; repeatable)")
+    group10.add_argument("--p2p-dir", dest="p2p_dir", metavar="DIR", help="Folder where shared rosters land (default: 'shared_bots/')")
+    group10.add_argument("--p2p-sync", action="store_true", dest="p2p_sync", help="Merge rosters found in the p2p folder into the local botnet lists")
+    group10.add_argument("--share-torrent", action="store_true", dest="share_torrent", help="Publish local rosters as gzip blobs into the p2p folder")
+    group10.add_argument("--i2p-router", dest="i2p_router", metavar="URL", help="I2P router console base URL (default: 'http://127.0.0.1:7657')")
+    group10.add_argument("--i2p-proxy", dest="i2p_proxy", metavar="URL", help="HTTP proxy used to dial .i2p hosts (default: 'http://127.0.0.1:4444')")
+    group10.add_argument("--i2p-router-auth", dest="i2p_router_auth", metavar="S", help="Basic credential for a protected router console")
+    group10.add_argument("--discover-peers", action="store_true", dest="discover_peers", help="Discover community peers (nodes + globalnet, I2P-aware) and save them")
+    group10.add_argument("--peers-file", dest="peers_file", metavar="FILE", help="Where discovered peers are saved (default: 'data/peers.txt')")
+    group10.add_argument("--deploy-agent", dest="deploy_agent", nargs="?", const="payloads/", metavar="DIR", help="Run the signed payload auto-redeploy pass (DIR defaults to 'payloads/')")
+    group10.add_argument("--manifest", dest="manifest", metavar="FILE", help="Signed payload manifest file (for --deploy-agent)")
+    group10.add_argument("--manifest-key", dest="manifest_key", metavar="KEY", help="Shared passphrase for manifest signature verification")
+    group10.add_argument("--force-redeploy", action="store_true", dest="force_redeploy", help="Re-fetch every manifest entry, ignoring local hashes")
     return parser
 
 
@@ -308,7 +322,7 @@ def parse_args(user_args=None):
     """Parse argv; print the banner (and return False) when nothing actionable given."""
     parser = build_parser()
     options = parser.parse_args(user_args)
-    if (not options.test and not options.testrpc and not options.target and not options.target_list and not options.checktor and not options.testufonet and not options.mod_target and not options.list_engines and not options.search and not options.dorks and not options.inspect and not options.abduction and not options.update and not options.download_nodes and not options.web and not options.attackme and not options.upip and not options.dip and not options.blackhole and not options.grider and not options.cryptomsg and not options.shownet and not options.xray and not options.timeline and not options.examples and not options.autosearch and not options.testoffline and not options.testall and not options.deploy):
+    if (not options.test and not options.testrpc and not options.target and not options.target_list and not options.checktor and not options.testufonet and not options.mod_target and not options.list_engines and not options.search and not options.dorks and not options.inspect and not options.abduction and not options.update and not options.download_nodes and not options.web and not options.attackme and not options.upip and not options.dip and not options.blackhole and not options.grider and not options.cryptomsg and not options.shownet and not options.xray and not options.timeline and not options.examples and not options.autosearch and not options.testoffline and not options.testall and not options.deploy and not options.magnets and not options.p2p_sync and not options.share_torrent and not options.discover_peers and not options.deploy_agent):
         print('='*75, "\n")
         print("888     888 8888888888 .d88888b.  888b    888          888    ")
         print("888     888 888        d88P" "Y888b  8888b   888          888    ")
