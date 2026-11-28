@@ -346,4 +346,35 @@ Rules of thumb when moving over:
 
 ---------
 
+## Protections (peer files are hostile input)
+
+Everything a peer hands you -- rosters in `--p2p-dir`, magnet files, peer
+lists, payload manifests -- is bounded in one place, `core/p2p/guard.py`
+(ported from the sibling i2cncit design). A peer cannot crash you, exhaust
+your memory, write outside your folders, or aim your node at itself:
+
+| Attack | Protection | Operator-visible |
+|---|---|---|
+| gzip bomb (`community_*.txt.gz` expanding past 8 MB) | decompression refused | `Refusing <file>: blob exceeds N bytes` |
+| roster flood (millions of lines) | `MAX_ENTRIES_PER_CATEGORY` (50 000) | `N entries over the cap were not merged` |
+| file name escaping `--p2p-dir` | bare file names only | `Skipping unsafe shared name` |
+| NUL/control chars, megabyte-long entries | `valid_entry` (length-bounded, printable) | debug line per skipped line |
+| manifest pointing at `http://127.0.0.1:7657` (your router console), `file:///`, or a cloud metadata IP | `url_is_allowed`: http(s), no userinfo, no loopback/private/link-local/metadata | `Refusing to fetch payload from ...: <reason>` |
+| manifest entry named `../evil` | payload names must be bare file names | `Ignoring manifest entry with unsafe name` |
+| oversized payload | `MAX_PAYLOAD_BYTES` (64 MB) | `Payload from ... exceeds N bytes` |
+| looping sync passes | `RateLimiter` (30 passes/minute, capped table) | `Sharing pass rate-limited` |
+| a peer that keeps failing | `CircuitBreaker` (skipped after 3) | skipped silently, logged |
+| a magnet file larger than 1 MB | refused | `Magnet file ... exceeds N bytes` |
+
+### Web GUI token
+
+The web GUI can run commands from a request, so `--gui-token TOKEN` (or
+`$UFONET_GUI_TOKEN`) makes it require the token on every request --
+`Authorization: Bearer <token>` or `?token=<token>` -- refused *before* any
+page renders (HTTP 403). Connections are also rate-limited per address
+(60/minute, HTTP 429). Without a token the GUI starts exactly as before, but
+prints a warning: anyone who can reach the port can drive attacks.
+
+---------
+
 UFONet is released under the GPLv3. See `../LICENSE`.
