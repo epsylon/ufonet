@@ -100,4 +100,5 @@ CLI additions (new flags, all optional, zero effect on existing flags):
 | date | milestone | state |
 |------|-----------|-------|
 | 2026-11-29 | branch `redesign`, baseline 31/31 green | done |
-| 2026-11-29 | wave 1 (5 subagents): settings.py, config.py+options.py, crypto.py, net.py, p2p/torrent.py + tests | running |
+| 2026-11-29 | wave 1 (5 subagents): settings.py, config.py+options.py, crypto.py, net.py, p2p/torrent.py + tests | done (cc8df55, 9b3c237, 8c95502) |
+| 2026-11-29 | wave 2 (7 subagents): state.py, roster.py, p2p/swarm.py, p2p/discovery.py, p2p/agent.py, quality sweeps (mods / tools+webgui) + tests | running |

@@ -26,6 +26,8 @@ except ImportError:
 from uuid import getnode
 from random import randrange, shuffle
 from .settings import Settings
+from .state import RunState, field_names as _state_field_names
+from . import roster as _roster
 from .options import UFONetOptions
 from .update import Updater
 from .herd import Herd
@@ -73,8 +75,13 @@ from core.mods.fraggle import FRAGGLE
 DEBUG = False # use 'True' for detailed traceback
 
 class UFONet(object):
+
     def __init__(self):
-        self.exit_msg = 'Donate BTC (Bitcoin) to keep UFONet (https://ufonet.03c8.net) strong!' # set msg show at the end [FILO ;-)]
+        self.state = RunState() # per-run mutable state: counters, purge/discard lists, loadcheck [was ~65 assignments in here]
+        # exit_msg / counters / flags / loadcheck stay available as same-named
+        # attributes on the god object (herd.py, zombie.py and the update_*
+        # methods read them there); the properties at the bottom of this module
+        # route them to self.state, so the values live in exactly one place.
         self.settings = Settings() # static config: paths + runtime defaults [was ~50 hardcoded assignments in here]
         # historical attribute names stay working: every Settings field is exposed
         # as a same-named attribute on the god object, so nothing downstream changes
@@ -89,69 +96,11 @@ class UFONet(object):
         except OSError: # a missing model file is not fatal: the banner prints an empty model
             self.mothership_model = ''
         self.mothership_baptism() # generating static name/id for your mothership ;-)
-        self.head = False
-        self.payload = False
-        self.external = False
-        self.attack_mode = False
-        self.connection_failed = False
-        self.total_possible_zombies = 0
         self.herd = Herd(self)
         self.sem = False
-        self.db_flash = 0 # db stress counter
-        self.total_aliens = 0 
-        self.aliens_hit = 0
-        self.aliens_fail = 0
-        self.total_droids = 0
-        self.droids_hit = 0
-        self.droids_fail = 0
-        self.total_ucavs = 0
-        self.ucavs_hit = 0
-        self.ucavs_fail = 0
-        self.total_rpcs = 0
-        self.rpcs_hit = 0
-        self.rpcs_fail = 0
-        self.total_loic = 0
-        self.total_loris = 0
-        self.total_syn = 0
-        self.total_spray = 0
-        self.total_smurf = 0
-        self.total_fraggle = 0
-        self.total_xmas = 0
-        self.total_ufoack = 0
-        self.total_uforst = 0
-        self.total_droper = 0
-        self.total_overlap = 0
-        self.total_pinger = 0
-        self.total_ufoudp = 0
-        self.total_nuke = 0
-        self.total_tachyon = 0
-        self.total_monlist = 0
-        self.total_sniper = 0
-        self.total_zombies_failed_connection = 0
         self.ctx = ssl.create_default_context() # creating context to bypass SSL cert validation (black magic)
         self.ctx.check_hostname = False
         self.ctx.verify_mode = ssl.CERT_NONE
-        self.nat_error_flag = "OFF"
-        self.trans_zombies = 0
-        self.scanned_zombies = 0
-        self.loadcheck_counter = 0
-        self.loadcheck_prev_size = None
-        self.loadcheck_prev_load = None
-        self.loadcheck_first_size = None
-        self.loadcheck_first_load = None
-        self.loadcheck_size_list = []
-        self.loadcheck_load_list = []
-        self.loadcheck_size_median = None
-        self.loadcheck_size_max = None
-        self.loadcheck_size_min = None
-        self.loadcheck_load_median = None
-        self.loadcheck_size_max = None
-        self.loadcheck_size_min = None
-        self.num_is_up = 0 # counter for [UCAVs] 'up' reports
-        self.num_is_down = 0 # counter for [UCAVs] 'down' reports
-        # self.expire_timing now comes from Settings (default 30, --expire overrides)
-        self.extra_zombies_lock = False # used to lock threading flow when [ARMY] is required
-        self.ac_control = [] # used by 'herd.py' to lock threading flow when [Zombies] are returning
         self.globalnet_msg_sep = "#$#" # globalnet stream separator
 
     def mothership_baptism(self):
@@ -4486,26 +4435,22 @@ class UFONet(object):
         print('='*22 + '\n')
 
     def extract_ucavs(self):
-        # extract ucavs from file
-        options = self.options
+        # extract ucavs from file [I/O delegated to core.roster; same messages]
         try:
-            f = open(self.ucavs_file)
-            ucavs = f.readlines()
-            ucavs = [ ucav.replace('\n','') for ucav in ucavs ]
-            f.close()
-            if not ucavs:
-                print("[Info] [AI] [Control] Cannot retrieve [UCAVs] from: 'botnet/ucavs.txt' -> [Discarding!]")
-                self.options.disableucavs = True
-                return
-            else:
-                return ucavs
-        except:
-            if os.path.exists(self.ucavs_file) == True:
-                print("[Info] [AI] [Control] Cannot open [UCAVs] from: 'botnet/ucavs.txt' -> [Discarding!]")
-                return #sys.exit(2)
-            else:
-                print("[Info] [AI] [Control] Cannot found [UCAVs] from: 'botnet/ucavs.txt' -> [Discarding!]")
-                return #sys.exit(2)
+            with open(self.ucavs_file):
+                pass
+        except FileNotFoundError:
+            print("[Info] [AI] [Control] Cannot found [UCAVs] from: 'botnet/ucavs.txt' -> [Discarding!]")
+            return
+        except OSError:
+            print("[Info] [AI] [Control] Cannot open [UCAVs] from: 'botnet/ucavs.txt' -> [Discarding!]")
+            return
+        ucavs = _roster.read_entries(self.ucavs_file)
+        if not ucavs:
+            print("[Info] [AI] [Control] Cannot retrieve [UCAVs] from: 'botnet/ucavs.txt' -> [Discarding!]")
+            self.options.disableucavs = True
+            return
+        return ucavs
 
     def discarding_ucavs(self, ucav, ucavs):
         if ucav in self.discard_ucavs:
@@ -4893,26 +4838,22 @@ class UFONet(object):
             self.extra_zombies_lock = False # [ARMY] have finished
 
     def extract_aliens(self):
-        # extract aliens from file
-        options = self.options
+        # extract aliens from file [I/O delegated to core.roster; same messages]
         try:
-            f = open(self.aliens_file)
-            aliens = f.readlines()
-            aliens = [ alien.replace('\n','') for alien in aliens ]
-            f.close()
-            if not aliens:
-                print("[Info] [AI] [Control] Cannot retrieve [Aliens] from: 'botnet/aliens.txt' -> [Discarding!]")
-                self.options.disablealiens = True
-                return
-            else:
-                return aliens
-        except:
-            if os.path.exists(self.aliens_file) == True:
-                print("[Info] [AI] [Control] Cannot open [Aliens] from: 'botnet/aliens.txt' -> [Discarding!]")
-                return #sys.exit(2)
-            else:
-                print("[Info] [AI] [Control] Cannot found [Aliens] from: 'botnet/aliens.txt' -> [Discarding!]")
-                return #sys.exit(2)
+            with open(self.aliens_file):
+                pass
+        except FileNotFoundError:
+            print("[Info] [AI] [Control] Cannot found [Aliens] from: 'botnet/aliens.txt' -> [Discarding!]")
+            return
+        except OSError:
+            print("[Info] [AI] [Control] Cannot open [Aliens] from: 'botnet/aliens.txt' -> [Discarding!]")
+            return
+        aliens = _roster.read_entries(self.aliens_file)
+        if not aliens:
+            print("[Info] [AI] [Control] Cannot retrieve [Aliens] from: 'botnet/aliens.txt' -> [Discarding!]")
+            self.options.disablealiens = True
+            return
+        return aliens
 
     def discarding_droids(self, droid, droids):
         if droid in self.discard_droids:
@@ -4999,26 +4940,22 @@ class UFONet(object):
             self.extra_zombies_lock = False # [ARMY] have finished
 
     def extract_droids(self):
-        # extract droids from file
-        options = self.options
+        # extract droids from file [I/O delegated to core.roster; same messages]
         try:
-            f = open(self.droids_file)
-            droids = f.readlines()
-            droids = [ droid.replace('\n','') for droid in droids ]
-            f.close()
-            if not droids:
-                print("[Info] [AI] [Control] Cannot retrieve [Droids] from: 'botnet/droids.txt' -> [Discarding!]")
-                self.options.disabledroids = True
-                return
-            else:
-                return droids
-        except:
-            if os.path.exists(self.droids_file) == True:
-                print("[Info] [AI] [Control] Cannot open [Droids] from: 'botnet/droids.txt' -> [Discarding!]")
-                return #sys.exit(2)
-            else:
-                print("[Info] [AI] [Control] Cannot found [Droids] from: 'botnet/droids.txt' -> [Discarding!]")
-                return #sys.exit(2)
+            with open(self.droids_file):
+                pass
+        except FileNotFoundError:
+            print("[Info] [AI] [Control] Cannot found [Droids] from: 'botnet/droids.txt' -> [Discarding!]")
+            return
+        except OSError:
+            print("[Info] [AI] [Control] Cannot open [Droids] from: 'botnet/droids.txt' -> [Discarding!]")
+            return
+        droids = _roster.read_entries(self.droids_file)
+        if not droids:
+            print("[Info] [AI] [Control] Cannot retrieve [Droids] from: 'botnet/droids.txt' -> [Discarding!]")
+            self.options.disabledroids = True
+            return
+        return droids
 
     def discarding_rpcs(self, rpc, rpcs):
         if rpc in self.discard_rpcs:
@@ -5106,132 +5043,101 @@ class UFONet(object):
             self.extra_zombies_lock = False # [ARMY] have finished
 
     def extract_rpcs(self):
-        # extract rpcs from file
-        options = self.options
+        # extract x-rpcs from file [I/O delegated to core.roster; same messages]
         try:
-            f = open(self.rpcs_file)
-            rpcs = f.readlines()
-            rpcs = [ rpc.replace('\r','') for rpc in rpcs ]
-            rpcs = [ rpc.replace('\n','') for rpc in rpcs ]
-            f.close()
-            if not rpcs:
-                print("[Info] [AI] [Control] Cannot retrieve [X-RPCs] from: 'botnet/rpcs.txt' -> [Discarding!]")
-                self.options.disablerpcs = True
-                return
-            else:
-                return rpcs
-        except:
-            if os.path.exists(self.rpcs_file) == True:
-                print("[Info] [AI] [Control] Cannot open [X-RPCs] from: 'botnet/rpcs.txt' -> [Discarding!]")
-                return
-            else:
-                print("[Info] [AI] [Control] Cannot found [X-RPCs] from: 'botnet/rpcs.txt' [Discarding!]")
-                return
+            with open(self.rpcs_file):
+                pass
+        except FileNotFoundError:
+            print("[Info] [AI] [Control] Cannot found [X-RPCs] from: 'botnet/rpcs.txt' [Discarding!]")
+            return
+        except OSError:
+            print("[Info] [AI] [Control] Cannot open [X-RPCs] from: 'botnet/rpcs.txt' -> [Discarding!]")
+            return
+        rpcs = _roster.read_entries(self.rpcs_file)
+        if not rpcs:
+            print("[Info] [AI] [Control] Cannot retrieve [X-RPCs] from: 'botnet/rpcs.txt' -> [Discarding!]")
+            self.options.disablerpcs = True
+            return
+        return rpcs
 
     def extract_ntps(self):
-        # extract ntps from file
-        options = self.options
+        # extract ntps from file [I/O delegated to core.roster; same messages]
         try:
-            f = open(self.ntps_file)
-            ntps = f.readlines()
-            ntps = [ ntp.replace('\r','') for ntp in ntps ]
-            ntps = [ ntp.replace('\n','') for ntp in ntps ]
-            f.close()
-            if not ntps:
-                print("[Info] [AI] [Control] Cannot retrieve [NTPs] from: 'botnet/ntp.txt' -> [Discarding!]")
-                return
-            else:
-                return ntps
-        except:
-            if os.path.exists(self.ntps_file) == True:
-                print("[Info] [AI] [Control] Cannot open [NTPs] from: 'botnet/ntp.txt' -> [Discarding!]")
-                return
-            else:
-                print("[Info] [AI] [Control] Cannot found [NTPs] from: 'botnet/ntp.txt' [Discarding!]")
-                return
+            with open(self.ntps_file):
+                pass
+        except FileNotFoundError:
+            print("[Info] [AI] [Control] Cannot found [NTPs] from: 'botnet/ntp.txt' [Discarding!]")
+            return
+        except OSError:
+            print("[Info] [AI] [Control] Cannot open [NTPs] from: 'botnet/ntp.txt' -> [Discarding!]")
+            return
+        ntps = _roster.read_entries(self.ntps_file)
+        if not ntps:
+            print("[Info] [AI] [Control] Cannot retrieve [NTPs] from: 'botnet/ntp.txt' -> [Discarding!]")
+            pass
+            return
+        return ntps
 
     def extract_dnss(self):
-        # extract dnss from file
-        options = self.options
+        # extract dnss from file [I/O delegated to core.roster; same messages]
         try:
-            f = open(self.dnss_file)
-            dnss = f.readlines()
-            dnss = [ dns.replace('\r','') for dns in dnss ]
-            dnss = [ dns.replace('\n','') for dns in dnss ]
-            f.close()
-            if not dnss:
-                print("[Info] [AI] [Control] Cannot retrieve [DNSs] from: 'botnet/dns.txt' -> [Discarding!]")
-                return
-            else:
-                return dnss
-        except:
-            if os.path.exists(self.dnss_file) == True:
-                print("[Info] [AI] [Control] Cannot open [DNSs] from: 'botnet/dns.txt' -> [Discarding!]")
-                return
-            else:
-                print("[Info] [AI] [Control] Cannot found [DNSs] from: 'botnet/dns.txt' [Discarding!]")
-                return
+            with open(self.dnss_file):
+                pass
+        except FileNotFoundError:
+            print("[Info] [AI] [Control] Cannot found [DNSs] from: 'botnet/dns.txt' [Discarding!]")
+            return
+        except OSError:
+            print("[Info] [AI] [Control] Cannot open [DNSs] from: 'botnet/dns.txt' -> [Discarding!]")
+            return
+        dnss = _roster.read_entries(self.dnss_file)
+        if not dnss:
+            print("[Info] [AI] [Control] Cannot retrieve [DNSs] from: 'botnet/dns.txt' -> [Discarding!]")
+            pass
+            return
+        return dnss
 
     def extract_snmps(self):
-        # extract snmps from file
-        options = self.options
+        # extract snmps from file [I/O delegated to core.roster; same messages]
         try:
-            f = open(self.snmps_file)
-            snmps = f.readlines()
-            snmps = [ snmp.replace('\r','') for snmp in snmps ]
-            snmps = [ snmp.replace('\n','') for snmp in snmps ]
-            f.close()
-            if not snmps:
-                print("[Info] [AI] [Control] Cannot retrieve [SNMPs] from: 'botnet/snmp.txt' -> [Discarding!]")
-                return
-            else:
-                return snmps
-        except:
-            if os.path.exists(self.snmps_file) == True:
-                print("[Info] [AI] [Control] Cannot open [SNMPs] from: 'botnet/snmp.txt' -> [Discarding!]")
-                return
-            else:
-                print("[Info] [AI] [Control] Cannot found [SNMPs] from: 'botnet/snmp.txt' [Discarding!]")
-                return
+            with open(self.snmps_file):
+                pass
+        except FileNotFoundError:
+            print("[Info] [AI] [Control] Cannot found [SNMPs] from: 'botnet/snmp.txt' [Discarding!]")
+            return
+        except OSError:
+            print("[Info] [AI] [Control] Cannot open [SNMPs] from: 'botnet/snmp.txt' -> [Discarding!]")
+            return
+        snmps = _roster.read_entries(self.snmps_file)
+        if not snmps:
+            print("[Info] [AI] [Control] Cannot retrieve [SNMPs] from: 'botnet/snmp.txt' -> [Discarding!]")
+            pass
+            return
+        return snmps
 
     def extract_zombies(self):
+        # extract zombies from file [I/O delegated to core.roster; same messages]
         options = self.options
-        if self.options.test:
-            try:
-                f = open(options.test)
-                zombies = f.readlines()
-                zombies = [ zombie.replace('\n','') for zombie in zombies ]
-                f.close()
-                if not zombies:
-                    print("\n[Error] [AI] [Control] Cannot retrieve [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
-                    return
-                else:
-                    return zombies
-            except:
-                if os.path.exists(options.test) == True:
-                    print("\n[Error [AI] [Control] Cannot open [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
-                    return #sys.exit(2)
-                else:
-                    print("\n[Error] [AI] [Control] Cannot found [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
-                    return #sys.exit(2)
-        else:
-            try:
-                f = open(self.zombies_file)
-                zombies = f.readlines()
-                zombies = [ zombie.replace('\n','') for zombie in zombies ]
-                f.close()
-                if not zombies:
-                    print("\n[Error] [AI] You haven't [Zombies] to be extracted from: 'botnet/zombies.txt' -> [Aborting!]\n")
-                    return
-                else:
-                    return zombies
-            except:
-                if os.path.exists(self.zombies_file) == True:
-                    print("\n[Error] [AI] [Control] Cannot open [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
-                    return #sys.exit(2)
-                else:
-                    print("\n[Error] [AI] [Control] Cannot found [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
-                    return #sys.exit(2)
+        path = options.test or self.zombies_file
+        try:
+            with open(path):
+                pass
+        except FileNotFoundError:
+            print("\n[Error] [AI] [Control] Cannot found [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
+            return
+        except OSError:
+            if options.test:
+                print("\n[Error [AI] [Control] Cannot open [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n") # [missing bracket kept: legacy message]
+            else:
+                print("\n[Error] [AI] [Control] Cannot open [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
+            return
+        zombies = _roster.read_entries(path)
+        if not zombies:
+            if options.test:
+                print("\n[Error] [AI] [Control] Cannot retrieve [Zombies] from: 'botnet/zombies.txt' -> [Aborting!]\n")
+            else:
+                print("\n[Error] [AI] You haven't [Zombies] to be extracted from: 'botnet/zombies.txt' -> [Aborting!]\n")
+            return
+        return zombies
 
     def extract_target_list(self):
         options = self.options
@@ -5254,129 +5160,74 @@ class UFONet(object):
                 return #sys.exit(2)
 
     def update_zombies(self, zombies_ready):
-        # update zombies on file
+        # update zombies on file [I/O delegated to core.roster; 3 write modes kept]
         options = self.options
-        if options.attackme:
-            f = open(self.zombies_file, "w") # re-write list
+        if options.attackme: # re-write list, flattened alien-verified zombies
+            _flat = []
             for zombie in self.doll.real_zombies: # add only alien verified zombies
                 for x in zombie:
-                    f.write(str(x) + os.linesep)
-            f.close()
-        if options.test or options.testall:
+                    _flat.append(str(x))
+            _roster.write_entries(self.zombies_file, _flat)
+        if options.test or options.testall: # re-write list only with zombies ready
             if not options.test:
                 options.test = self.zombies_file
-            f = open(options.test, "w") # re-write list only with zombies ready
-            for zombie in zombies_ready:
-                f.write(zombie + os.linesep)
-            f.close()
+            _roster.write_entries(options.test, zombies_ready)
         if options.search or options.dorks or options.autosearch or options.download or options.download_nodes: # append only new zombies to list (dorking supported)
-            f = open(self.zombies_file)
-            zombies_on_file = f.read().splitlines()
-            with open(self.zombies_file, "a") as zombie_list: 
-                for zombie in zombies_ready:
-                    if zombie not in zombies_on_file: # parse possible repetitions
-                        zombie_list.write(zombie + os.linesep)
-                        if options.download or options.download_nodes:
-                            self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-                        else:
-                            self.scanned_zombies = self.scanned_zombies + 1 # update scanner stats only with new zombies (dorking)
-            f.close()
+            _new_n, _new = _roster.merge_category_file(self.zombies_file, zombies_ready, dry_run=False)
+            if _new_n > 0:
+                if options.download or options.download_nodes:
+                    self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
+                else:
+                    self.scanned_zombies = self.scanned_zombies + _new_n # update scanner stats only with new zombies (dorking)
 
     def update_aliens(self, aliens_ready):
-        # update aliens on file
+        # update aliens on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new aliens to list
-            f = open(self.aliens_file)
-            aliens_on_file = f.read().splitlines()
-            with open(self.aliens_file, "a") as alien_list:
-                for alien in aliens_ready:
-                    if alien not in aliens_on_file: # parse possible repetitions
-                        alien_list.write(alien + os.linesep)
-                        self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-            f.close()
+            _new_n, _new = _roster.merge_category_file(self.aliens_file, aliens_ready, dry_run=False)
+            self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_droids(self, droids_ready):
-        # update droids on file
+        # update droids on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new droids to list
-            f = open(self.droids_file)
-            droids_on_file = f.read().splitlines()
-            with open(self.droids_file, "a") as droid_list:
-                for droid in droids_ready:
-                    if droid not in droids_on_file: # parse possible repetitions
-                        droid_list.write(droid + os.linesep)
-                        self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-            f.close()
+            _new_n, _new = _roster.merge_category_file(self.droids_file, droids_ready, dry_run=False)
+            self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_ucavs(self, ucavs_ready):
-        # update ucavs on file
+        # update ucavs on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new ucavs to list
-            f = open(self.ucavs_file)
-            ucavs_on_file = f.read().splitlines()
-            with open(self.ucavs_file, "a") as ucav_list:
-                for ucav in ucavs_ready:
-                    if ucav not in ucavs_on_file: # parse possible repetitions
-                        ucav_list.write(ucav + os.linesep)
-                        self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-            f.close()
+            _new_n, _new = _roster.merge_category_file(self.ucavs_file, ucavs_ready, dry_run=False)
+            self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_rpcs(self, rpcs_ready):
-        # update rpcs on file
+        # update rpcs on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
-        if options.testrpc or options.testall:
-            f = open(self.rpcs_file, "w") # re-write list
-            for rpc in rpcs_ready: # add only rpc verified zombies
-                f.write(rpc + os.linesep)
-            f.close()
         if options.download or options.download_nodes: # append only new rpcs to list
-            f = open(self.rpcs_file)
-            rpcs_on_file = f.read().splitlines()
-            with open(self.rpcs_file, "a") as rpc_list:
-                for rpc in rpcs_ready:
-                    if rpc not in rpcs_on_file: # parse possible repetitions
-                        rpc_list.write(rpc + os.linesep)
-                        self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-            f.close()
+            _new_n, _new = _roster.merge_category_file(self.rpcs_file, rpcs_ready, dry_run=False)
+            self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_dnss(self, dnss_ready):
-        # update dns on file
+        # update dnss on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
-        if options.download or options.download_nodes: # append only new dns to list
-            f = open(self.dnss_file)
-            dnss_on_file = f.read().splitlines()
-            with open(self.dnss_file, "a") as dns_list:
-                for dns in dnss_ready:
-                    if dns not in dnss_on_file: # parse possible repetitions
-                        dns_list.write(dns + os.linesep)
-                        self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-            f.close()
+        if options.download or options.download_nodes: # append only new dnss to list
+            _new_n, _new = _roster.merge_category_file(self.dnss_file, dnss_ready, dry_run=False)
+            self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_ntps(self, ntps_ready):
-        # update ntps on file
+        # update ntps on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new ntps to list
-            f = open(self.ntps_file)
-            ntps_on_file = f.read().splitlines()
-            with open(self.ntps_file, "a") as ntp_list:
-                for ntp in ntps_ready:
-                    if ntp not in ntps_on_file: # parse possible repetitions
-                        ntp_list.write(ntp + os.linesep)
-                        self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-            f.close()
+            _new_n, _new = _roster.merge_category_file(self.ntps_file, ntps_ready, dry_run=False)
+            self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_snmps(self, snmps_ready):
-        # update snmps on file
+        # update snmps on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new snmps to list
-            f = open(self.snmps_file)
-            snmps_on_file = f.read().splitlines()
-            with open(self.snmps_file, "a") as snmp_list:
-                for snmp in snmps_ready:
-                    if snmp not in snmps_on_file: # parse possible repetitions
-                        snmp_list.write(snmp + os.linesep)
-                        self.trans_zombies = self.trans_zombies + 1 # update trans stats only with new zombies (blackhole)
-            f.close()
+            _new_n, _new = _roster.merge_category_file(self.snmps_file, snmps_ready, dry_run=False)
+            self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def search_rpc(self, rpc_host):
         options = self.options
@@ -6709,6 +6560,21 @@ class UFONet(object):
             if os.path.exists('alien') == True:
                 os.remove('alien') # remove random alien worker
             return
+
+# ---------------------------------------------------------------------------
+# RunState exposure (wiring step): the 60 per-run fields of core.state.RunState
+# stay readable and writable as same-named attributes of the god object, which
+# is what core/herd.py, core/zombie.py and the update_* methods use today. The
+# values live in self.state only, so stats can be snapshotted/reset in one call.
+# ---------------------------------------------------------------------------
+def _install_state_properties(cls):
+    for _name in _state_field_names():
+        setattr(cls, _name, property(
+            lambda self, _n=_name: getattr(self.state, _n),
+            lambda self, _v, _n=_name: setattr(self.state, _n, _v),
+        ))
+
+_install_state_properties(UFONet)
 
 if __name__ == "__main__":
     app = UFONet()
