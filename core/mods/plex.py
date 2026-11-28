@@ -46,7 +46,7 @@ def reelize(ip, rounds):
                     print("[Info] [AI] [REEL] Threaded 'film' ["+str(n)+"] IS INTERACTING WITH ["+r+"] -> [AMPLIFYING!]")
                 except Exception:
                     print("[Info] [AI] [REEL] Threaded 'film' ["+str(n)+"] FAILED to reach ["+r+"] -> [PASSING!]")
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [REEL] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class PLEX(object):

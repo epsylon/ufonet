@@ -11,6 +11,7 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
 import ssl, random, socket, time, re
 import urllib.request, urllib.error, urllib.parse
+import http.client
 from urllib.parse import urlparse as urlparse
 
 # UFONet recognizance (abduction) class
@@ -50,7 +51,7 @@ class Abductor(object):
                 header = target_reply.getheaders()
                 target_reply = target_reply.read().decode('utf-8')
                 self.stop = time.time()
-        except: 
+        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError): 
             print('[Error] [AI] Unable to connect -> [Exiting!]\n')
             return
         return target_reply, header
@@ -75,13 +76,13 @@ class Abductor(object):
             for h in header:
                 if h[0] == "Server":
                     banner = h[1]
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             banner = "NOT found!"
         try:
             for h in header:
                 if h[0] == "Via":
                     via = h[1]
-        except: # return when fails performing query
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # return when fails performing query
             via = "NOT found!"
         if not banner:
             banner = "NOT found!"
@@ -100,7 +101,7 @@ class Abductor(object):
                 print(" -Creation date: " + str(d.creation_date))
                 print(" -Expiration   : " + str(d.expiration_date))
                 print(" -Last update  : " + str(d.last_updated))
-        except: # return when fails performing query
+        except Exception:  # was: bare except | return when fails performing query
             return
 
     def extract_cve(self, banner): # extract Denial of Service vulnerabilities related with webserver banner from CVE database
@@ -118,7 +119,7 @@ class Abductor(object):
                 target_reply = urllib.request.urlopen(req, context=self.ctx).read().decode('utf-8')
             else:
                 target_reply = urllib.request.urlopen(req, context=self.ctx).read().decode('utf-8')
-        except: 
+        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError): 
             return #sys.exit(2)
         if target_reply == "": # no records found
             return
@@ -136,7 +137,7 @@ class Abductor(object):
             f = open(self.wafs_file)
             wafs = f.readlines()
             f.close()
-        except:
+        except OSError:
             wafs = "broken!"
         sep = "##"
         for w in wafs:
@@ -155,7 +156,7 @@ class Abductor(object):
     def abducting(self, target):
         try:
             target_reply, header = self.establish_connection(target)
-        except:
+        except Exception:  # was: bare except
             print("[Error] [AI] Something wrong connecting to your target -> [Aborting!]\n")
             return #sys.exit(2)
         if not target_reply:
@@ -167,18 +168,18 @@ class Abductor(object):
                 self.port = "80"
             if target.startswith("https://"):
                 self.port = "443"
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             self.port = "Error!"
         try:
             domain = urlparse(target)
             domain = domain.netloc
             if domain.startswith("www."):
                 domain = domain.replace("www.", "")
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             domain = "OFF"
         try:       
             ipv4 = socket.gethostbyname(domain)
-        except:
+        except (OSError, socket.error, ssl.SSLError):
             try:
                 try: # extra resolver plan extracted from Orb (https://orb.03c8.net/) [24/12/2018 -> OK!]
                     import dns.resolver
@@ -188,15 +189,15 @@ class Abductor(object):
                     a = r.resolve(url.netloc, "A") # A record
                     for rd in a:
                         ipv4 = str(rd)
-                except:
+                except Exception:  # was: bare except
                     ipv4 = "OFF"
-            except:
+            except Exception:  # was: bare except
                 ipv4 = "OFF"
         try:
             ipv6 = socket.getaddrinfo(domain, int(self.port), socket.AF_INET6, socket.IPPROTO_TCP)
             ftpca = ipv6[0]
             ipv6 = ftpca[4][0]
-        except:
+        except (OSError, socket.error, ssl.SSLError, ValueError, IndexError, TypeError):
             ipv6 = "OFF"
         print(' -IP    :', ipv4)
         print(' -IPv6  :', ipv6)
@@ -204,20 +205,20 @@ class Abductor(object):
         print(' \n -Domain:', domain)
         try:
             whois = self.extract_whois(domain)
-        except:
+        except Exception:  # was: bare except
             pass
         try:
             size = self.convert_size(len(target_reply))
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             size = "Error!"
         try:
             time_required = self.stop - self.start
             load = self.convert_time(time_required)
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             load = "Error!"
         try:
             banner, via = self.extract_banner(header)
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             pass
         print('\n---------')
         print("\nTrying single visit broadband test (using GET)...\n")
@@ -253,6 +254,6 @@ class Abductor(object):
                             cve_info = c.replace("/cgi-bin/cvename.cgi?name=","")
                             print("\n        +", cve_info, "->", "https://cve.mitre.org" + c) # 8 tab for zen
                 print('\n---------')
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         print("\n[Info] [AI] Abduction finished! -> [OK!]\n")

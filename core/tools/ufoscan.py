@@ -65,7 +65,7 @@ class UFOSCAN(object):
             return
         try:
             ip = socket.gethostbyname(target)
-        except:
+        except (OSError, socket.error, ssl.SSLError):
             try:
                 import dns.resolver
                 r = dns.resolver.Resolver()
@@ -74,7 +74,7 @@ class UFOSCAN(object):
                 a = r.resolve(url.netloc, "A") # A record
                 for rd in a:
                     ip = str(rd)
-            except:
+            except Exception:  # was: bare except
                 ip = target
         if ip == "127.0.0.1" or ip == "localhost":
             print("[Info] [AI] [UFOSCAN] Sending message '1/0 %====D 2 Ur ;-0' to 'localhost' -> [OK!]\n")
@@ -82,7 +82,7 @@ class UFOSCAN(object):
         start_time = time.time()
         try:
             ports = list(range(int(portX), int(portY+1)))
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             portX = 1
             portY = 1024 # 1024
             print("[Info] [AI] [UFOSCAN] Not any range of ports selected. Using by default: [ 1-1024 ]\n")
@@ -99,7 +99,7 @@ class UFOSCAN(object):
             for port in ports:
                 try:
                     openp, closed = scan(self, ip, port, openp, closed)
-                except:
+                except Exception:  # was: bare except
                     pass
             duration = time.time()-start_time
             print("="*70)

@@ -50,7 +50,7 @@ def setupSocket(self, ip):
                 ip = re.findall(r'https?://(?:[-\w.]|(?:%[\da-fA-F]{2}))+', l)[0] # extract new redirect url
                 try:
                     ip = socket.gethostbyname(ip)
-                except:
+                except (OSError, socket.error):
                    try:
                        import dns.resolver
                        r = dns.resolver.Resolver()
@@ -59,9 +59,9 @@ def setupSocket(self, ip):
                        a = r.resolve(url.netloc, "A") # A record
                        for rd in a:
                            ip = str(rd)
-                   except:
+                   except Exception:  # was: bare except
                        ip = target
-            except:
+            except Exception:  # was: bare except
                 pass
         else:
             self.wafs_file = "core/txt/wafs.txt" # set source path to retrieve 'wafs'
@@ -69,7 +69,7 @@ def setupSocket(self, ip):
                 f = open(self.wafs_file)
                 wafs = f.readlines()
                 f.close()
-            except:
+            except (OSError, ValueError):
                 wafs = "broken!"
             sep = "##"
             for w in wafs:
@@ -91,7 +91,7 @@ def tractor(self, ip, requests):
             try:
                 sock, ip = setupSocket(self, ip)
                 print("[Info] [AI] [LORIS] Firing 'tractor beam' ["+str(n)+"] -> [CONNECTED!]")
-            except:
+            except Exception:  # was: bare except
                 print("[Error] [AI] [LORIS] Failed to engage with 'tractor beam' ["+str(n)+"]")
             self.sockets.append(sock)
         while True: # try to abuse HTTP Headers
@@ -105,7 +105,7 @@ def tractor(self, ip, requests):
                 sock, ip = setupSocket(self, ip)
                 if sock:
                     self.sockets.append(sock)
-    except:
+    except Exception:  # was: bare except
         if self.warn_flag == False:
             print("[Error] [AI] [LORIS] Failing to engage... -> Is still target online? -> [Checking!]")
         else:
@@ -128,7 +128,7 @@ class LORIS(object):
         print("[Info] [AI] Slow HTTP requests (LORIS) is ready to fire: [" , requests, "tractor beams ]")
         try:
             ip = socket.gethostbyname(target)
-        except:
+        except (OSError, socket.error):
             try:
                 import dns.resolver
                 r = dns.resolver.Resolver()
@@ -137,6 +137,6 @@ class LORIS(object):
                 a = r.resolve(url.netloc, "A") # A record
                 for rd in a:
                     ip = str(rd)
-            except:
+            except Exception:  # was: bare except
                 ip = target
         tractor(self, ip, requests) # attack with LORIS using threading

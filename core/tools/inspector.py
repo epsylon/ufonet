@@ -11,6 +11,7 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
 import ssl, random, re
 import urllib.request, urllib.error
+import http.client
 from urllib.parse import urlparse as urlparse
 
 # Inspector spidering class
@@ -64,7 +65,7 @@ class Inspector(object):
             else:
                 req = urllib.request.Request(target, None, headers)
                 target_reply = urllib.request.urlopen(req, context=self.ctx).read().decode('utf-8')
-        except: 
+        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError): 
             print('[Error] [AI] Unable to connect to target -> [Exiting!]\n')
             return
         try: # search for image files
@@ -111,15 +112,15 @@ class Inspector(object):
                                 imgs[img] = int(size)
                                 self.c_images = self.c_images + 1
                                 print('-'*12)
-                            except:
+                            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                                 size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Image -> [Discarding!]')
                     size = 0
             biggest_image = max(list(imgs.keys()), key=lambda x: imgs[x]) # search/extract biggest image value from dict
             if biggest_image:
                 biggest_files[biggest_image] = imgs[biggest_image] # add biggest image to list
-        except: # if not any image found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any image found, go for next
             pass
         try: # search for .mov files
             regex_mov = []
@@ -156,15 +157,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_mov = self.c_mov + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_mov = max(list(movs.keys()), key=lambda x: movs[x]) # search/extract biggest video (.mov) value from dict
             if biggest_mov:
                 biggest_files[biggest_mov] = movs[biggest_mov] # add biggest video (.mov) to list
-        except: # if not any .mov found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .mov found, go for next
             pass 
         try: # search for .webm files
             regex_webm = []
@@ -201,15 +202,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_webm = self.c_webm + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_webm = max(list(webms.keys()), key=lambda x: webms[x]) # search/extract biggest video (.webm) value from dict
             if biggest_webm:
                 biggest_files[biggest_webm] = webms[biggest_webm] # add biggest video (.webm) to list
-        except: # if not any .webm found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .webm found, go for next
             pass 
         try: # search for .avi files
             regex_avi = []
@@ -246,15 +247,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_avi = self.c_avi + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_avi = max(list(avis.keys()), key=lambda x: avis[x]) # search/extract biggest video (.avi) value from dict
             if biggest_avi:
                 biggest_files[biggest_avi] = avis[biggest_avi] # add biggest video (.avi) to list
-        except: # if not any .avi found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .avi found, go for next
             pass
         try: # search for .swf files
             regex_swf = []
@@ -291,15 +292,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_swf = self.c_swf + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0   
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Flash -> [Discarding!]')
                     size = 0
             biggest_swf = max(list(swfs.keys()), key=lambda x: swfs[x]) # search/extract biggest flash (.swf) value from dict
             if biggest_swf:
                 biggest_files[biggest_swf] = swfs[biggest_swf] # add biggest flash (.swf) to list
-        except: # if not any .swf found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .swf found, go for next
             pass
         try: # search for .mpg files
             regex_mpg = []
@@ -336,15 +337,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_mpg = self.c_mpg + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_mpg = max(list(mpgs.keys()), key=lambda x: mpgs[x]) # search/extract biggest video (.mpg) value from dict
             if biggest_mpg:
                 biggest_files[biggest_mpg] = mpgs[biggest_mpg] # add biggest video (.mpg) to list
-        except: # if not any .mpg found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .mpg found, go for next
             pass
         try: # search for .mpeg files
             regex_mpeg = []
@@ -381,15 +382,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_mpeg = self.c_mpeg + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_mpeg = max(list(mpegs.keys()), key=lambda x: mpegs[x]) # search/extract biggest video (.mpeg) value from dict
             if biggest_mpeg:
                 biggest_files[biggest_mpeg] = mpegs[biggest_mpeg] # add biggest video (.mpeg) to list
-        except: # if not any .mpeg found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .mpeg found, go for next
             pass
         try: # search for .mp3 files
             regex_mp3 = []
@@ -426,15 +427,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_mp3 = self.c_mp3 + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Audio -> [Discarding!]')
                     size = 0
             biggest_mp3 = max(list(mp3s.keys()), key=lambda x: mp3s[x]) # search/extract biggest audio (.mp3) value from dict
             if biggest_mp3:
                 biggest_files[biggest_mp3] = mp3s[biggest_mp3] # add biggest audio (.mp3) to list
-        except: # if not any .mp3 found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .mp3 found, go for next
             pass
         try: # search for .mp4 files
             regex_mp4 = []
@@ -471,15 +472,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_mp4 = self.c_mp4 + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_mp4 = max(list(mp4s.keys()), key=lambda x: mp4s[x]) # search/extract biggest video (.mp4) value from dict
             if biggest_mp4:
                 biggest_files[biggest_mp4] = mp4s[biggest_mp4] # add biggest video (.mp4) to list
-        except: # if not any .mp4 found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .mp4 found, go for next
             pass
         try: # search for .ogg files
             regex_ogg = []
@@ -516,15 +517,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_ogg = self.c_ogg + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Audio -> [Discarding!]')
                     size = 0
             biggest_ogg = max(list(oggs.keys()), key=lambda x: oggs[x]) # search/extract biggest video (.ogg) value from dict
             if biggest_ogg:
                 biggest_files[biggest_ogg] = oggs[biggest_ogg] # add biggest video (.ogg) to list
-        except: # if not any .ogg found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .ogg found, go for next
             pass
         try: # search for .ogv files
             regex_ogv = []
@@ -561,15 +562,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_ogv = self.c_ogv + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_ogv = max(list(ogvs.keys()), key=lambda x: ogvs[x]) # search/extract biggest video (.ogv) value from dict
             if biggest_ogv:
                 biggest_files[biggest_ogv] = ogvs[biggest_ogv] # add biggest video (.ogv) to list
-        except: # if not any .ogv found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .ogv found, go for next
             pass
         try: # search for .wmv files
             regex_wmv = []
@@ -606,15 +607,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_wmv = self.c_wmv + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Video -> [Discarding!]')
                     size = 0
             biggest_wmv = max(list(wmvs.keys()), key=lambda x: wmvs[x]) # search/extract biggest video (.wmv) value from dict
             if biggest_wmv:
                 biggest_files[biggest_wmv] = wmvs[biggest_wmv] # add biggest video (.wmv) to list
-        except: # if not any .wmv found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .wmv found, go for next
             pass
         try: # search for .css files
             regex_css = []
@@ -658,15 +659,15 @@ class Inspector(object):
                                 print('(Size: ' + str(size) + ' Bytes)')
                                 self.c_css = self.c_css + 1
                                 print('-'*12)
-                            except:
+                            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                                 size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Style -> [Discarding!]')
                     size = 0
             biggest_css = max(list(csss.keys()), key=lambda x: csss[x]) # search/extract biggest style (.css) value from dict
             if biggest_css:
                 biggest_files[biggest_css] = csss[biggest_css] # add biggest style (.css) to list
-        except: # if not any .css found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .css found, go for next
             pass
         try: # search for .js files
             regex_js = []
@@ -709,13 +710,13 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_js = self.c_js + 1
                             print('-'*12)
-                except: 
+                except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError): 
                     print('[Error] [AI] Unable to retrieve info from Script -> [Discarding!]')
                     size = 0
             biggest_js = max(list(jss.keys()), key=lambda x: jss[x]) # search/extract biggest script (.js) value from dict
             if biggest_js:
                 biggest_files[biggest_js] = jss[biggest_js] # add biggest script (.js) to list
-        except: # if not any .js found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .js found, go for next
             pass
         try: # search for .xml files
             regex_xml = []
@@ -752,15 +753,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_xml = self.c_xml + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Script -> [Discarding!]')
                     size = 0
             biggest_xml = max(list(xmls.keys()), key=lambda x: xmls[x]) # search/extract biggest script (.xml) value from dict
             if biggest_xml:
                 biggest_files[biggest_xml] = xmls[biggest_xml]  # add biggest script (.xml) to list
-        except: # if not any .xml found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .xml found, go for next
             pass
         try: # search for .php files
             regex_php = []
@@ -797,15 +798,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_php = self.c_php + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Webpage -> [Discarding!]')
                     size = 0
             biggest_php = max(list(phps.keys()), key=lambda x: phps[x]) # search/extract biggest file (.php) value from dict
             if biggest_php:
                 biggest_files[biggest_php] = phps[biggest_php] # add biggest file (.php) to list
-        except: # if not any .php found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .php found, go for next
             pass
         try: # search for .html files
             regex_html = []
@@ -842,15 +843,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_html = self.c_html + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Webpage -> [Discarding!]')
                     size = 0
             biggest_html = max(list(htmls.keys()), key=lambda x: htmls[x]) # search/extract biggest file (.html) value from dict
             if biggest_html:
                 biggest_files[biggest_html] = htmls[biggest_html] # add biggest file (.html) to list
-        except: # if not any .html found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .html found, go for next
             pass
         try: # search for .jsp files
             regex_jsp = []
@@ -887,15 +888,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_jsp = self.c_jsp + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Webpage -> [Discarding!]')
                     size = 0
             biggest_jsp = max(list(jsps.keys()), key=lambda x: jsps[x]) # search/extract biggest file (.jsp) value from dict
             if biggest_jsp:
                 biggest_files[biggest_jsp] = jsps[biggest_jsp] # add biggest file (.jsp) to list
-        except: # if not any .jsp found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .jsp found, go for next
             pass
         try: # search for .asp files
             regex_asp = []
@@ -932,15 +933,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_asp = self.c_asp + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Webpage -> [Discarding!]')
                     size = 0
             biggest_asp = max(list(asps.keys()), key=lambda x: asps[x]) # search/extract biggest file (.asp) value from dict
             if biggest_asp:
                 biggest_files[biggest_asp] = asps[biggest_asp] # add biggest file (.asp) to list
-        except: # if not any .asp found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .asp found, go for next
             pass
         try: # search for .txt files
             regex_txt = []
@@ -977,15 +978,15 @@ class Inspector(object):
                             print('(Size: ' + str(size) + ' Bytes)')
                             self.c_txt = self.c_txt + 1
                             print('-'*12)
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
                             size = 0
-                except: 
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Text file -> [Discarding!]')
                     size = 0
             biggest_txt = max(list(txts.keys()), key=lambda x: txts[x]) # search/extract biggest file (.txt) value from dict
             if biggest_text:
                 biggest_files[biggest_txt] = txts[biggest_txt] # add biggest file (.txt) to list
-        except: # if not any .txt found, go for next
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .txt found, go for next
             pass
         print("\n" +'='*80)
         total_objects = self.c_images + self.c_mov + self.c_webm + self.c_avi + self.c_swf + self.c_mpg + self.c_mpeg + self.c_mp3 + self.c_ogg + self.c_ogv + self.c_wmv + self.c_css + self.c_js + self.c_xml + self.c_php +  self.c_html + self.c_jsp + self.c_asp + self.c_txt

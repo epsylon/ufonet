@@ -61,7 +61,7 @@ class NUKE(object):
             port = 443
         try:
             ip = socket.gethostbyname(target)
-        except:
+        except (OSError, socket.error):
             try:
                 import dns.resolver
                 r = dns.resolver.Resolver()
@@ -70,7 +70,7 @@ class NUKE(object):
                 a = r.resolve(url.netloc, "A") # A record
                 for rd in a:
                     ip = str(rd)
-            except:
+            except Exception:  # was: bare except
                 ip = target
         if ip == "127.0.0.1" or ip == "localhost":
             print("[Info] [AI] [NUKE] Sending message '1/0 %====D 2 Ur ;-0' to 'localhost' -> [OK!]\n")

@@ -14,20 +14,23 @@ import platform
 python_version = "python"+platform.python_version_tuple()[0]+"."+platform.python_version_tuple()[1] 
 #######################################################
 
-import socket, threading, re, os, time, random, base64, hmac
+import socket, threading, re, os, time, random, base64
 import webbrowser, subprocess, json, sys, requests
 _AJAX_MAP_CACHE = None
 import urllib.request, urllib.error, urllib.parse
+import http.client
 from urllib.parse import urlparse as urlparse
 from core.tools.crypter import Cipher
 from time import gmtime, strftime, strptime
-from Cryptodome.Cipher import AES
-from hashlib import sha1, sha256
 from decimal import Decimal
 from random import shuffle
 from .options import UFONetOptions
 from .main import UFONet
 from core.tools.abductor import Abductor
+try:
+    from .crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, decrypt as _crypto_decrypt
+except ImportError: # launched as a plain script (python3 core/webgui.py)
+    from core.crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, decrypt as _crypto_decrypt
 
 #######SET-YOUR-BLACKHOLE-CONF-HERE###############################D
 default_blackhole = '46.163.118.220' # default blackhole (turina.space)#
@@ -73,7 +76,7 @@ class ClientThread(threading.Thread):
         out += "%s" % res["html"]
         try:
             self.socket.send(out.encode('utf-8'))
-        except:
+        except (OSError, socket.error, ssl.SSLError):
             self.socket.send(out)
         self.socket.close()
         if "run" in res and len(res["run"]):
@@ -89,7 +92,7 @@ class Pages():
     def html_army_map(self,target=None):
         try:
             target_js="total_zombies = "+str( int(self.file_len(self.zombies_file))+int(self.file_len(self.aliens_file))+int(self.file_len(self.droids_file))+int(self.file_len(self.ucavs_file))+int(self.file_len(self.rpcs_file))+int(self.file_len(self.ntps_file))+int(self.file_len(self.dnss_file))+int(self.file_len(self.snmps_file)) )+"\ninitMap()\n\n"
-        except:
+        except (OSError, ValueError, NameError):
             target_js="not any zombie available\n\n"
         if target is not None:
             target_js += "doll = new Doll('"+target+"')\n"
@@ -130,7 +133,7 @@ window.setTimeout(window.close,1234)
         try:
             with open(self.mothership_webcfg_file) as data_file:    
                 data = json.load(data_file)
-        except:
+        except (OSError, ValueError):
             if os.path.exists(self.mothership_webcfg_file) == True:
                 print('[Error] [AI] Cannot open: "core/json/webcfg.json" -> [Aborting!]\n')
                 return
@@ -274,7 +277,7 @@ window.setTimeout(window.close,1234)
         try:
             with open(self.mothership_boardcfg_file) as data_file:    
                 data = json.load(data_file)
-        except:
+        except (OSError, ValueError):
             if os.path.exists(self.mothership_boardcfg_file) == True:
                 print('[Error] [AI] Cannot open: "core/json/boardcfg.json" -> [Aborting!]\n')
                 return
@@ -318,7 +321,7 @@ function BoardProfile() {
         try:
             with open(self.mothership_gridcfg_file) as data_file:    
                 data = json.load(data_file)
-        except:
+        except (OSError, ValueError):
             if os.path.exists(self.mothership_gridcfg_file) == True:
                 print('[Error] [AI] Cannot open: "core/json/gridcfg.json" -> [Aborting!]\n')
                 return
@@ -363,7 +366,7 @@ function GridProfile() {
         try:
             with open(self.mothership_boardcfg_file, "w") as f:
                 json.dump({"profile_token": "NONE", "profile_icon": "NONE", "profile_nick": "Anonymous"}, f, indent=4)
-        except:
+        except (OSError, ValueError):
             return
         return self.pages["/header"]+"""<script>
 window.setTimeout(window.close,1234)
@@ -374,7 +377,7 @@ window.setTimeout(window.close,1234)
         try:
             with open(self.mothership_gridcfg_file, "w") as f:
                 json.dump({"grid_token": "NONE", "grid_contact": "UNKNOWN!", "grid_nick": "Anonymous"}, f, indent=4)
-        except:
+        except (OSError, ValueError):
             return
         return self.pages["/header"]+"""<script>
 window.setTimeout(window.close,1234)
@@ -525,63 +528,36 @@ function Streams() {
 """ + self.pages["/footer"]
 
     def hmac_sha1(self, key, msg):
-        return hmac.new(key, msg, sha1).digest()
+        # thin wrapper over core.crypto.hmac_sha1 (extracted from core/main.py)
+        return _crypto_hmac_sha1(key, msg)
 
     def derive_keys(self, key):
-        key = key.encode('utf-8')
-        h = sha256()
-        h.update(key)
-        h.update('cipher'.encode('utf-8'))
-        cipher_key = h.digest()
-        h = sha256()
-        h.update(key)
-        h.update('mac'.encode('utf-8'))
-        mac_key = h.digest()
-        return (cipher_key, mac_key)
+        # thin wrapper over core.crypto.derive_keys (extracted from core/main.py)
+        return _crypto_derive_keys(key)
 
     def decrypt(self, key, text):
-        KEY_SIZE = 32
-        BLOCK_SIZE = 16
-        MAC_SIZE = 20
-        mode = AES.MODE_CFB
-        try:
-            iv_ciphertext_mac = base64.b64decode(text)
-        except:
-            try:
-                padding = len(text) % 4
-                if padding == 1:
-                    return ''
-                elif padding == 2:
-                    text += b'=='
-                elif padding == 3:
-                    text += b'='
-                iv_ciphertext_mac = base64.b64decode(text)
-            except TypeError:
-                return None
-        iv = iv_ciphertext_mac[:BLOCK_SIZE]
-        ciphertext = iv_ciphertext_mac[BLOCK_SIZE:-MAC_SIZE]
-        mac = iv_ciphertext_mac[-MAC_SIZE:]
-        (cipher_key, mac_key) = self.derive_keys(key)
-        expected_mac = self.hmac_sha1(mac_key, iv + ciphertext)
-        if mac != expected_mac:
-            return None
-        aes = AES.new(cipher_key, mode, iv)
-        self.decryptedtext = aes.decrypt(ciphertext)
-        try:
-            self.decryptedtext = self.decryptedtext.decode('utf-8')
-        except:
-            pass
+        # thin wrapper over core.crypto.decrypt: identical scheme, identical
+        # quirks (see the behaviour table in core/crypto.py). The plaintext is
+        # still exposed on self.decryptedtext for the GlobalNet decrypt path.
+        _out = _crypto_decrypt(key, text)
+        if isinstance(_out, str):
+            if _out == '':
+                return '' # malformed-length payload, nothing buffered (as before)
+            self.decryptedtext = _out
+        elif isinstance(_out, bytes):
+            self.decryptedtext = _out # non-utf8 plaintext, as before
+        return None
 
     def encrypt(self, key, text):
         try:
             key = base64.b64encode(str(key))
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             key = base64.b64encode(key.encode('utf-8'))
         c = Cipher(key, text)
         msg = c.encrypt()
         try:
             msg = msg.decode('utf-8')
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             pass
         c.set_text(msg)
         self.encryptedtext = str(msg)
@@ -996,20 +972,20 @@ function SendMessage() {
                                 elif _name == 'finflood':  grid_finflood = _v
                             try:
                                 grid_contact = "<a href=javascript:alert('"+str(m[43][0:12])+"');>View</a>"
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_contact = "invalid"
                             try:
                                 grid_id = m[44]
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = "invalid!"
                         else:
                             try:
                                 grid_contact = "<a href=javascript:alert('"+str(m[25][0:12])+"');>View</a>" # js contact view (obfuscation)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_contact= "invalid"
                             try:
                                 grid_id = m[26] # id (plain id)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = "invalid!"
                     if version == 18: # v1.4
                         grid_loris = m[9][0:4] # loris
@@ -1046,11 +1022,11 @@ function SendMessage() {
                         grid_ufoudp = ''.join(random.sample(grid_ufoudp,len(grid_ufoudp))) # ufoudp (obfuscation)
                         try:
                             grid_contact = "<a href=javascript:alert('"+str(m[17][0:12])+"');>View</a>" # js contact view (obfuscation)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_contact= "invalid"
                         try:
                             grid_id = m[18] # id (plain id)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_id = "invalid!"
                     if version == 17: # v1.3
                         grid_loris = m[9][0:4] # loris
@@ -1087,11 +1063,11 @@ function SendMessage() {
                         grid_ufoudp = ''.join(random.sample(grid_ufoudp,len(grid_ufoudp))) # ufoudp (obfuscation)
                         try:
                             grid_contact = "<a href=javascript:alert('"+str(m[16][0:12])+"');>View</a>" # js contact view (obfuscation)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_contact= "invalid"
                         try:
                             grid_id = m[17] # id (plain id)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_id = "invalid!"
                     elif version == 16: # v1.2.1
                         grid_loris = m[9][0:4] # loris
@@ -1128,11 +1104,11 @@ function SendMessage() {
                         grid_ufoudp = ''.join(random.sample(grid_ufoudp,len(grid_ufoudp))) # ufoudp (obfuscation)
                         try:
                             grid_contact = "<a href=javascript:alert('"+str(m[15][0:12])+"');>View</a>" # js contact view (obfuscation)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_contact= "invalid"
                         try:
                             grid_id = m[16] # id (plain id)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_id = "invalid!"
                     elif version == 15: # v1.2
                         grid_loris = m[9][0:4] # loris
@@ -1169,11 +1145,11 @@ function SendMessage() {
                         grid_ufoudp = ''.join(random.sample(grid_ufoudp,len(grid_ufoudp))) # ufoudp (obfuscation)
                         try:
                             grid_contact = "<a href=javascript:alert('"+str(m[14][0:12])+"');>View</a>" # js contact view (obfuscation)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_contact= "invalid"
                         try:
                             grid_id = m[15] # id (plain id)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_id = "invalid!"
                     elif version == 12: # v1.1
                         grid_loris = m[9][0:4] # loris
@@ -1211,7 +1187,7 @@ function SendMessage() {
                         grid_contact = "<a href=javascript:alert('"+str(m[11][0:12])+"');>View</a>" # js contact view (obfuscation)
                         try:
                             grid_id = m[12] # id (plain id)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_id = "invalid!"
                     elif version == 11: # v1.0
                         grid_loris = m[9][0:4] # loris
@@ -1249,7 +1225,7 @@ function SendMessage() {
                         grid_contact = "<a href=javascript:alert('"+str(m[10][0:12])+"');>View</a>" # js contact view (obfuscation)
                         try:
                             grid_id = m[11] # id (plain id)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_id = "invalid!"
                     elif version == 10: # v0.9
                         grid_loris = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==")[0:4] # not loris present
@@ -1287,7 +1263,7 @@ function SendMessage() {
                         grid_contact = "<a href=javascript:alert('"+str(m[9][0:12])+"');>View</a>" # js contact view (obfuscation)
                         try:
                             grid_id = m[10] # id (plain id)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_id = "invalid!"
                     else: # no valid version
                         pass
@@ -2441,7 +2417,7 @@ Last update: <font color='"""+ self.blackholes_status_color + """'>"""+ self.bla
             now = strptime(now, "%d-%m-%Y %H:%M:%S")
             try:
                 job_estimated_dec = strptime(job_estimated_dec.decode('utf-8'), "%d-%m-%Y %H:%M:%S")
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 job_estimated_dec = strptime(job_estimated_dec, "%d-%m-%Y %H:%M:%S")
             if (job_estimated_dec == now or job_estimated_dec < now): # engage it! (when 'now' or '<')
                 self.decrypt(self.crypto_key, job_target)
@@ -2455,7 +2431,7 @@ Last update: <font color='"""+ self.blackholes_status_color + """'>"""+ self.bla
                     try: # read global army supply (json)
                         with open(self.mothership_supplycfg_file) as data_file:
                             data = json.load(data_file)
-                    except:
+                    except (OSError, ValueError):
                         print('[Info] [AI] Cannot found: "core/json/supplycfg.json" -> [Generating!]')
                         with open(self.mothership_supplycfg_file, "w") as f:
                             json.dump({"botnet": 1, "loic": 0, "loris": 0, "ufosyn": 0, "spray": 0, "smurf": 0, "xmas": 0, "nuke": 0, "tachyon": 0, "monlist": 0, "fraggle": 0, "sniper": 0, "ufoack": 0, "uforst": 0, "droper": 0, "overlap": 0, "pinger": 0, "ufoudp": 0, "memcached": 0, "chargen": 0, "cldap": 0, "ssdp": 0, "qotd": 0, "tftp": 0, "wsdisco": 0, "coap": 0, "mssql": 0, "arms": 0, "plex": 0, "netbios": 0, "ripv1": 0, "middlebox": 0, "rapidreset": 0, "slowread": 0, "goldeneye": 0, "finflood": 0}, f, indent=4)
@@ -2638,12 +2614,12 @@ Last update: <font color='"""+ self.blackholes_status_color + """'>"""+ self.bla
                     if self.decryptedtext:
                         try:
                             ranking_ranking = int(self.decryptedtext)
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             ranking_ranking = nodec_num
                     else:
                         ranking_ranking = nodec_num
                 ranking_items[ranking_nickname] = ranking_ranking
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             ranking_nickname = "Anonymous"
             ranking_ranking = 0
             ranking_items[ranking_nickname] = ranking_ranking
@@ -4296,7 +4272,7 @@ function runCommandX(cmd,params) {
         params = {}
         try:
             path = re.findall(r"^GET ([^\s]+)", request.decode('utf-8'))
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             path = re.findall(r"^GET ([^\s]+)", request)
         if path:
             path = path[0]
@@ -4435,7 +4411,7 @@ function runCommandX(cmd,params) {
         runcmd = ""
         try:
             res = re.findall(r"^GET ([^\s]+)", request.decode('utf-8'))
-        except:
+        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
             res = re.findall(r"^GET ([^\s]+)", request)
         if res is None or len(res)==0:
             return
@@ -4446,7 +4422,7 @@ function runCommandX(cmd,params) {
             page = page[:paramStart]
             try:
                 pGet = self.buildGetParams(request.decode('utf-8'))
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pGet = self.buildGetParams(request)
         if page.startswith("/js/") or page.startswith("/images/") or page.startswith("/maps/") or page.startswith("/markers/"):
             if os.path.exists("core/"+page[1:]):
@@ -4454,7 +4430,7 @@ function runCommandX(cmd,params) {
                      f=open("core/"+page[1:],'r',encoding="utf-8")
                      data = f.read()
                      self.pages[page]=data
-                 except:
+                 except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                      f=open("core/"+page[1:],'rb') # ajax map related
                      data = f.read()
                      self.pages[page]=data
@@ -4845,7 +4821,7 @@ function runCommandX(cmd,params) {
                 f.write(blackholes)
                 f.close()
                 self.blackholes_text = blackholes
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 blackholes = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of blackholes list (nodes.txt). -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -4867,7 +4843,7 @@ function runCommandX(cmd,params) {
                 f.write(news)
                 f.close()
                 self.news_text = news
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 news = "[Error] [AI] Something wrong downloading. Try it again or using another source....\n"
             end_mark = "\n[Info] [AI] End of news feed. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -4889,7 +4865,7 @@ function runCommandX(cmd,params) {
                 f.write(tv)
                 f.close()
                 self.tv_text = tv
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 tv = "[Error] [AI] Something wrong downloading. Try it again or using another source....\n"
             end_mark = "\n[Info] [AI] End of TV feed. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -4911,7 +4887,7 @@ function runCommandX(cmd,params) {
                 f.write(wargames)
                 f.close()
                 self.wargames_text = wargames
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 wargames = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -4935,7 +4911,7 @@ function runCommandX(cmd,params) {
                 f.write(links)
                 f.close()
                 self.links_text = links
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 links = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -4959,7 +4935,7 @@ function runCommandX(cmd,params) {
                 f.write(globalnet)
                 f.close()
                 self.globalnet_text = globalnet
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 globalnet = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -4983,7 +4959,7 @@ function runCommandX(cmd,params) {
                 f.write(streams)
                 f.close()
                 self.streams_text = streams
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 streams = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -5007,7 +4983,7 @@ function runCommandX(cmd,params) {
                 f.write(missions)
                 f.close()
                 self.missions_text = missions
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 missions = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of missions feed. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -5029,7 +5005,7 @@ function runCommandX(cmd,params) {
                 f.write(ranking)
                 f.close()
                 self.ranking_text = ranking
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 ranking = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of ranking feed. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -5051,7 +5027,7 @@ function runCommandX(cmd,params) {
                 f.write(grid)
                 f.close()
                 self.grid_text = grid
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 grid = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -5069,7 +5045,7 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_job_remove"] = "<pre>Removing wargame from your list...</pre>"
             try:
                 job_id = pGet["id"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 job_id = ""
             if job_id != "":
                 self.list_wargames.reverse() 
@@ -5083,7 +5059,7 @@ function runCommandX(cmd,params) {
                         if str(l) != str(job_task):
                             f.write(l)
                     f.close()
-                except:
+                except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                     pass
         if page == "/cmd_job_remove_update":
             if not os.path.exists('/tmp/out'):
@@ -5096,7 +5072,7 @@ function runCommandX(cmd,params) {
                 key_params = pGet["key"]
                 sep = ","
                 key = key_params.rsplit(sep, 1)[0]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 key = ""
             if key != "":
                 try:
@@ -5120,7 +5096,7 @@ function runCommandX(cmd,params) {
                         if (now >= job_estimated) == False: # -ONGOING-
                             f.write(l)
                     f.close()
-                except:
+                except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                     pass
         if page == "/cmd_job_remove_all_update":
             if not os.path.exists('/tmp/out'):
@@ -5166,7 +5142,7 @@ function runCommandX(cmd,params) {
                 supply_overlap = pGet["overlap"]
                 supply_pinger = pGet["pinger"]
                 supply_ufoudp = pGet["ufoudp"]
-            except: # default global supply army
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError): # default global supply army
                 supply_botnet = 1
                 supply_loic = 0
                 supply_loris = 0
@@ -5211,7 +5187,7 @@ function runCommandX(cmd,params) {
                 job_params = pGet["id"]
                 sep = ","
                 job_id = job_params.rsplit(sep, 1)[0]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 job_id = ""
             if job_id != "":
                 self.list_wargames.reverse() 
@@ -5233,7 +5209,7 @@ function runCommandX(cmd,params) {
                             l = str(job_creation) + wargames_msg_sep + str(job_target) + "!!!#-#" + str(job_estimated) # '!!!' target marked as job
                             f.write(l)
                     f.close()
-                except:
+                except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                     pass
         if page == "/cmd_job_add_update":
             if not os.path.exists('/tmp/out'):
@@ -5260,7 +5236,7 @@ function runCommandX(cmd,params) {
                         l = str(job_creation) + wargames_msg_sep + str(job_target) + wargames_msg_sep + str(job_estimated)
                     f.write(l)
                 f.close()
-            except:
+            except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_job_add_all_update":
             if not os.path.exists('/tmp/out'):
@@ -5273,7 +5249,7 @@ function runCommandX(cmd,params) {
                 job_params = pGet["id"]
                 sep = ","
                 job_id = job_params.rsplit(sep, 1)[0]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 job_id = ""
             if job_id != "":
                 self.list_wargames.reverse() 
@@ -5296,7 +5272,7 @@ function runCommandX(cmd,params) {
                             l = str(job_creation) + wargames_msg_sep + str(job_target) + wargames_msg_sep + str(job_estimated)
                             f.write(l)
                     f.close()
-                except:
+                except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                     pass
         if page == "/cmd_job_cancel_update":
             if not os.path.exists('/tmp/out'):
@@ -5321,7 +5297,7 @@ function runCommandX(cmd,params) {
                     l = str(job_creation) + wargames_msg_sep + str(job_target) + wargames_msg_sep + str(job_estimated)
                     f.write(l)
                 f.close()
-            except:
+            except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_job_cancel_all_update":
             if not os.path.exists('/tmp/out'):
@@ -5332,7 +5308,7 @@ function runCommandX(cmd,params) {
             try:
                 job_filter = pGet["filter"]
                 job_key = pGet["key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 job_filter = "creation"
                 job_key = str(self.crypto_key)
             self.pages["/cmd_job_filter"] = "<pre>Ordering wargames by: "+job_filter+"</pre>"
@@ -5401,7 +5377,7 @@ function runCommandX(cmd,params) {
                     l = str(wargames_creation) + wargames_msg_sep + str(wargames_target) + wargames_msg_sep + str(wargames_estimated)
                     f.write(l + os.linesep)
                 f.close()
-            except:
+            except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_job_filter_update":
             if not os.path.exists('/tmp/out'):
@@ -5412,7 +5388,7 @@ function runCommandX(cmd,params) {
             try:
                 link_filter = pGet["filter"]
                 link_key = pGet["key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 link_filter = "creation"
                 link_key = str(self.crypto_key)
             self.pages["/cmd_link_filter"] = "<pre>Ordering links by: "+link_filter+"</pre>"
@@ -5485,7 +5461,7 @@ function runCommandX(cmd,params) {
                     l = str(link_creation) + links_msg_sep + str(link_url) + links_msg_sep + str(link_topic)
                     f.write(l + os.linesep)
                 f.close()
-            except:
+            except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_link_filter_update":
             if not os.path.exists('/tmp/out'):
@@ -5496,7 +5472,7 @@ function runCommandX(cmd,params) {
             try:
                 stream_filter = pGet["filter"]
                 stream_key = pGet["key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 stream_filter = "creation"
                 stream_key = str(self.crypto_key)
             self.pages["/cmd_stream_filter"] = "<pre>Ordering streams by: "+stream_filter+"</pre>"
@@ -5569,7 +5545,7 @@ function runCommandX(cmd,params) {
                     l = str(stream_creation) + streams_msg_sep + str(stream_url) + streams_msg_sep + str(stream_topic)
                     f.write(l + os.linesep)
                 f.close()
-            except:
+            except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_stream_filter_update":
             if not os.path.exists('/tmp/out'):
@@ -5580,7 +5556,7 @@ function runCommandX(cmd,params) {
             try:
                 globalnet_filter = pGet["filter"]
                 globalnet_key = pGet["key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 globalnet_filter = "owner"
                 globalnet_key = str(self.crypto_key)
             self.pages["/cmd_globalnet_filter"] = "<pre>Ordering Global.Net by: "+globalnet_filter+"</pre>"
@@ -5665,7 +5641,7 @@ function runCommandX(cmd,params) {
                     l = str(globalnet_owner) + globalnet_msg_sep + str(globalnet_comment) + globalnet_msg_sep + str(globalnet_warp) + globalnet_msg_sep + str(globalnet_ip)
                     f.write(l + os.linesep)
                 f.close()
-            except:
+            except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_globalnet_filter_update":
             if not os.path.exists('/tmp/out'):
@@ -5676,7 +5652,7 @@ function runCommandX(cmd,params) {
             try:
                 grid_filter = pGet["filter"]
                 grid_key = pGet["key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 grid_filter = "missions" # default grid order by
                 grid_key = str(self.crypto_key)
             self.pages["/cmd_grid_filter"] = "<pre>Ordering grid by: "+grid_filter+"</pre>"
@@ -5704,7 +5680,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_ranking = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ranking = nodec_num
                         else:
                             grid_ranking = nodec_num
@@ -5714,7 +5690,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_totalchargo = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_totalchargo = nodec_num
                         else:
                             grid_totalchargo = nodec_num
@@ -5724,7 +5700,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_dorking = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_dorking = nodec_num
                         else:
                             grid_dorking = nodec_num
@@ -5734,7 +5710,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_transferred = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_transferred = nodec_num
                         else:
                             grid_transferred = nodec_num
@@ -5744,7 +5720,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_maxchargo = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_maxchargo = nodec_num
                         else:
                             grid_maxchargo = nodec_num
@@ -5754,7 +5730,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_missions = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_missions = nodec_num
                         else:
                             grid_missions = nodec_num
@@ -5764,7 +5740,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_attacks = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_attacks = nodec_num
                         else:
                             grid_attacks = nodec_num
@@ -5774,7 +5750,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_loic = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_loic = nodec_num
                         else:
                             grid_loic = nodec_num
@@ -5784,7 +5760,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_loris = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_loris = nodec_num
                             else:
                                 grid_loris = nodec_num
@@ -5795,7 +5771,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_loris = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_loris = nodec_num
                             else:
                                 grid_loris = nodec_num
@@ -5806,7 +5782,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_ufosyn = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_ufosyn = nodec_num
                             else:
                                 grid_ufosyn = nodec_num
@@ -5817,7 +5793,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_ufosyn = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_ufosyn = nodec_num
                             else:
                                 grid_ufosyn = nodec_num
@@ -5828,7 +5804,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_spray = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_spray = nodec_num
                             else:
                                 grid_spray = nodec_num
@@ -5839,7 +5815,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_spray = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_spray = nodec_num
                             else:
                                 grid_spray = nodec_num
@@ -5850,7 +5826,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_smurf = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_smurf = nodec_num
                             else:
                                 grid_smurf = nodec_num
@@ -5861,7 +5837,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_smurf = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_smurf = nodec_num
                             else:
                                 grid_smurf = nodec_num
@@ -5872,7 +5848,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_xmas = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_xmas = nodec_num
                             else:
                                 grid_xmas = nodec_num
@@ -5883,7 +5859,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_xmas = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_xmas = nodec_num
                             else:
                                 grid_xmas = nodec_num
@@ -5894,7 +5870,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_nuke = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_nuke = nodec_num
                             else:
                                 grid_nuke = nodec_num
@@ -5905,7 +5881,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_nuke = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_nuke = nodec_num
                             else:
                                 grid_nuke = nodec_num
@@ -5916,7 +5892,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_tachyon = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_tachyon = nodec_num
                             else:
                                 grid_tachyon = nodec_num
@@ -5927,7 +5903,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext: 
                                 try:
                                     grid_tachyon = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_tachyon = nodec_num
                             else:
                                 grid_tachyon = nodec_num
@@ -5938,7 +5914,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_monlist = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_monlist = nodec_num
                             else:
                                 grid_monlist = nodec_num
@@ -5948,7 +5924,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_fraggle = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_fraggle = nodec_num
                             else:
                                 grid_fraggle = nodec_num
@@ -5958,7 +5934,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_sniper = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_sniper = nodec_num
                             else:
                                 grid_sniper = nodec_num
@@ -5968,7 +5944,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_ufoack = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_ufoack = nodec_num
                             else:
                                 grid_ufoack = nodec_num
@@ -5978,7 +5954,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_uforst = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_uforst = nodec_num
                             else:
                                 grid_uforst = nodec_num
@@ -5988,7 +5964,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_droper = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_droper = nodec_num
                             else:
                                 grid_droper = nodec_num
@@ -5998,7 +5974,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_overlap = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_overlap = nodec_num
                             else:
                                 grid_overlap = nodec_num
@@ -6008,7 +5984,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_pinger = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_pinger = nodec_num
                             else:
                                 grid_pinger = nodec_num
@@ -6018,7 +5994,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_ufoudp = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_ufoudp = nodec_num
                             else:
                                 grid_ufoudp = nodec_num
@@ -6029,7 +6005,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_monlist = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_monlist = nodec_num
                             else:
                                 grid_monlist = nodec_num
@@ -6039,7 +6015,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_fraggle = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_fraggle = nodec_num
                             else:
                                 grid_fraggle = nodec_num
@@ -6049,7 +6025,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_sniper = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_sniper = nodec_num
                             else:
                                 grid_sniper = nodec_num
@@ -6059,7 +6035,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_ufoack = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_ufoack = nodec_num
                             else:
                                 grid_ufoack = nodec_num
@@ -6069,7 +6045,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_uforst = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_uforst = nodec_num
                             else:
                                 grid_uforst = nodec_num
@@ -6079,7 +6055,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_droper = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_droper = nodec_num
                             else:
                                 grid_droper = nodec_num
@@ -6089,7 +6065,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_overlap = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_overlap = nodec_num
                             else:
                                 grid_overlap = nodec_num
@@ -6099,7 +6075,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_pinger = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_pinger = nodec_num
                             else:
                                 grid_pinger = nodec_num
@@ -6109,7 +6085,7 @@ function runCommandX(cmd,params) {
                             if self.decryptedtext:
                                 try:
                                     grid_ufoudp = int(self.decryptedtext)
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_ufoudp = nodec_num
                             else:
                                 grid_ufoudp = nodec_num
@@ -6370,7 +6346,7 @@ function runCommandX(cmd,params) {
                     l = str(grid_nickname) + "#?#" + str(grid_ranking) + "#?#" + str(grid_totalchargo) + "#?#" + str(grid_dorking) + "#?#" + str(grid_transferred) + "#?#" + str(grid_maxchargo) + "#?#" + str(grid_missions) + "#?#" + str(grid_attacks) + "#?#" + str(grid_loic) + "#?#" + str(grid_loris) + "#?#" + str(grid_ufosyn) + "#?#" + str(grid_spray) + "#?#" + str(grid_smurf)+ "#?#" + str(grid_xmas) + "#?#" + str(grid_nuke) + "#?#" + str(grid_tachyon) + "#?#" + str(grid_monlist) + "#?#" + str(grid_fraggle) + "#?#" + str(grid_sniper) + "#?#" + str(grid_ufoack) + "#?#" + str(grid_uforst) + "#?#" + str(grid_droper) + "#?#" + str(grid_overlap) + "#?#" + str(grid_pinger) + "#?#" + str(grid_ufoudp) + "#?#" + str(grid_contact) + "#?#" + str(grid_id)
                     f.write(l + os.linesep)
                 f.close()
-            except:
+            except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_grid_filter_update":
             if not os.path.exists('/tmp/out'):
@@ -6383,7 +6359,7 @@ function runCommandX(cmd,params) {
             blackhole_ip = urllib.parse.unquote(blackhole_ip)
             try:
                 grid_key = pGet["grid_key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 grid_key = ""
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             if grid_key != "": # stream creation + encryption + package send
@@ -6557,12 +6533,12 @@ function runCommandX(cmd,params) {
                             f = open(self.grid_file, "w") # write updates to grid.txt
                             f.write(grid)
                             f.close()
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                             pass
                         grid_trans = "[Info] [AI] Statistics transferred! -> [OK!]\n"
-                    except:
+                    except (OSError, socket.error, ssl.SSLError):
                         grid_trans = "[Error] [AI] Something wrong uploading statistics. Try it again...\n"
-                except:
+                except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                     grid_trans = "[Error] [AI] Something wrong uploading statistics. Try it again...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -6580,7 +6556,7 @@ function runCommandX(cmd,params) {
             blackhole_ip = urllib.parse.unquote(blackhole_ip)
             try:
                 wargames_enckey = pGet["wargames_enckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 wargames_enckey = ""
             wargames_creation = strftime("%d-%m-%Y %H:%M:%S", gmtime())
             wargames_target = pGet["wargames_target"].replace(" ","/")
@@ -6600,7 +6576,7 @@ function runCommandX(cmd,params) {
                 if (wargames_creation > wargames_estimated) == True: # parse bad dates
                     wargames_trans = "[Error] [AI] Date time should be major than creation time. Try it again...\n"
                     wargames_enckey = ""
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 wargames_trans = "[Error] [AI] Date time is not using a correct format!. Try it again...\n"
                 wargames_enckey = ""
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
@@ -6634,12 +6610,12 @@ function runCommandX(cmd,params) {
                             f = open(self.wargames_file, "w") # write updates to wargames.txt
                             f.write(wargames)
                             f.close()
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                             pass
                         wargames_trans = "[Info] [AI] Wargame transferred! -> [OK!]\n"
-                    except:
+                    except (OSError, socket.error, ssl.SSLError):
                         wargames_trans = "[Error] [AI] Something wrong uploading wargame. Try it again...\n"
-                except:
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                     wargames_trans = "[Error] [AI] Something wrong uploading wargame. Try it again...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -6657,7 +6633,7 @@ function runCommandX(cmd,params) {
             blackhole_ip = urllib.parse.unquote(blackhole_ip)
             try:
                 link_enckey = pGet["link_enckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 link_enckey = ""
             link_creation = strftime("%d-%m-%Y %H:%M:%S", gmtime())
             link_url = pGet["link_url"].replace(" ","/")
@@ -6699,12 +6675,12 @@ function runCommandX(cmd,params) {
                             f = open(self.links_file, "w") # write updates to links.txt
                             f.write(links)
                             f.close()
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                             pass
                         links_trans = "[Info] [AI] Link transferred! -> [OK!]\n"
-                    except:
+                    except (OSError, socket.error, ssl.SSLError):
                         links_trans = "[Error] [AI] Something wrong uploading link. Try it again...\n"
-                except:
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                     links_trans = "[Error] [AI] Something wrong uploading link. Try it again...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -6722,7 +6698,7 @@ function runCommandX(cmd,params) {
             blackhole_ip = urllib.parse.unquote(blackhole_ip)
             try:
                 stream_enckey = pGet["stream_enckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 stream_enckey = ""
             stream_creation = strftime("%d-%m-%Y %H:%M:%S", gmtime())
             stream_url = pGet["stream_url"].replace(" ","/")
@@ -6764,12 +6740,12 @@ function runCommandX(cmd,params) {
                             f = open(self.streams_file, "w") # write updates to streams.txt
                             f.write(streams)
                             f.close()
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                             pass
                         streams_trans = "[Info] [AI] Stream transferred! -> [OK!]\n"
-                    except:
+                    except (OSError, socket.error, ssl.SSLError):
                         streams_trans = "[Error] [AI] Something wrong uploading stream. Try it again...\n"
-                except:
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                     streams_trans = "[Error] [AI] Something wrong uploading stream. Try it again...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -6836,7 +6812,7 @@ function runCommandX(cmd,params) {
                             blackhole_ip_list.append(globalnet_ip)
             try:
                 globalnet_enckey = pGet["globalnet_enckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 globalnet_enckey = ""
             globalnet_owner = pGet["globalnet_owner"]
             if len(globalnet_owner) < 3 or len(globalnet_owner) > 12: # default owner
@@ -6887,12 +6863,12 @@ function runCommandX(cmd,params) {
                                 f = open(self.globalnet_file, "w") # write updates to globalnet.txt
                                 f.write(globalnet)
                                 f.close()
-                            except:
+                            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                                 pass
                             globalnet_trans = "[Info] [AI] Location transferred! -> [OK!]\n"
-                        except:
+                        except (OSError, socket.error, ssl.SSLError):
                             globalnet_trans = "[Error] [AI] Something wrong uploading location. Try it again...\n"
-                    except:
+                    except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                         globalnet_trans = "[Error] [AI] Something wrong uploading location. Try it again...\n"
             else: # blackhole/ip is into 'globalnet.txt' file
                 globalnet_trans = "[Error] [AI] Your 'Blackhole/IP' is currently into the list. Aborting...\n"
@@ -6916,7 +6892,7 @@ function runCommandX(cmd,params) {
                 f.write(board)
                 f.close()
                 self.board_text = board
-            except:
+            except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                 board = "[Error] [AI] Something wrong downloading. Try it again or using another source...\n"
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             f = open("/tmp/out", "w")
@@ -6936,15 +6912,15 @@ function runCommandX(cmd,params) {
             blackhole_ip = urllib.parse.unquote(blackhole_ip)
             try:
                 board_key = pGet["board_key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 board_key = ""
             try:
                 board_topic = pGet["board_topic"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 board_topic = ""
             try:
                 board_message = pGet["stream_txt"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 board_message = ""
             end_mark = "\n[Info] [AI] End of transmission. -> [Refreshing!]"
             if board_key != "" or board_topic != "" or board_message != "": # stream creation (topic | icon | nick | id | comment) + encryption (board_key) + package send (default blackhole)
@@ -6990,12 +6966,12 @@ function runCommandX(cmd,params) {
                             f = open(self.board_file, "w") # write updates to board.txt
                             f.write(board)
                             f.close()
-                        except:
+                        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError, ValueError):
                             pass
                         board_trans = "[Info] [AI] The message has been sent! -> [OK!]\n"
-                    except:
+                    except (OSError, socket.error, ssl.SSLError):
                         board_trans = "[Error] [AI] Something wrong sending message to the board. Try it again...\n"
-                except:
+                except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                     board_trans = "[Error] [AI] Something wrong sending message to the board. Try it again...\n"
             f = open("/tmp/out", "w")
             f.write(board_trans)
@@ -7010,11 +6986,11 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_decrypt"] = "<pre>Waiting for decrypting results...</pre>"
             try:
                 news_key = pGet["news_key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 news_key = ""
             try:
                 missions_key = pGet["missions_key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 missions_key = ""
             end_mark = "\n[Info] [AI] End of decryption."
             if news_key != "": # news decryption
@@ -7144,11 +7120,11 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_decrypt_moderator_board"] = "<pre>Waiting for decrypting results...</pre>"
             try:
                 board_key = pGet["board_key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 board_key = ""
             try:
                 filter = pGet["filter"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 filter = ""
             end_mark = "\n[Info] [AI] End of decryption."
             if board_key != "": # board decryption
@@ -7186,7 +7162,7 @@ function runCommandX(cmd,params) {
                             nick = 'Anonymous' # We are legion!
                         try:
                             nick = nick.decode('latin-1') # parsing for "her.man.xs-latino"
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             pass
                         if len(nick) < 3:
                             nick = 'Anonymous'
@@ -7199,7 +7175,7 @@ function runCommandX(cmd,params) {
                             msg = nodec_text
                         try:
                             msg = msg.decode('latin-1')
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             pass
                         if len(msg) < 2:
                             msg = nodec_text
@@ -7227,7 +7203,7 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_decrypt_grid"] = "<pre>Waiting for decrypting results...</pre>"
             try:
                 grid_key = pGet["grid_key"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 grid_key = ""
             end_mark = "[Info] [AI] End of decryption."
             if grid_key != "": # grid decryption
@@ -7308,7 +7284,7 @@ function runCommandX(cmd,params) {
                         if self.decryptedtext:
                             try:
                                 grid_ranking = int(self.decryptedtext)
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ranking = nodec_text
                         else:
                             grid_ranking = nodec_text
@@ -7340,7 +7316,7 @@ function runCommandX(cmd,params) {
                         try: # parse for int
                             grid_totalchargo = int(grid_totalchargo)
                             mothership_chargo = mothership_chargo + grid_totalchargo
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_totalchargo = nodec_text
                         grid_dorking = m[3] # dorking
                         self.decrypt(grid_key, grid_dorking)
@@ -7352,7 +7328,7 @@ function runCommandX(cmd,params) {
                         try: # parse for int
                             grid_dorking = int(grid_dorking)
                             mothership_dorking = mothership_dorking + grid_dorking
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_dorking = nodec_text
                         grid_transferred = m[4] # transferred
                         self.decrypt(grid_key, grid_transferred)
@@ -7364,7 +7340,7 @@ function runCommandX(cmd,params) {
                         try: # parse for int
                             grid_transferred = int(grid_transferred)
                             mothership_transferred = mothership_transferred + grid_transferred
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_transferred = nodec_text
                         grid_maxchargo = m[5] # maxchargo
                         self.decrypt(grid_key, grid_maxchargo)
@@ -7376,7 +7352,7 @@ function runCommandX(cmd,params) {
                         try: # parse for int
                             grid_maxchargo = int(grid_maxchargo)
                             mothership_maxchargo = mothership_maxchargo + grid_maxchargo
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_maxchargo = nodec_text
                         grid_missions = m[6] # missions
                         self.decrypt(grid_key, grid_missions)
@@ -7388,7 +7364,7 @@ function runCommandX(cmd,params) {
                         try: # parse for int
                             grid_missions = int(grid_missions)
                             mothership_missions = mothership_missions + grid_missions
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_missions = nodec_text
                         grid_attacks = m[7] # attacks
                         self.decrypt(grid_key, grid_attacks)
@@ -7400,7 +7376,7 @@ function runCommandX(cmd,params) {
                         try: # parse for int
                             grid_attacks = int(grid_attacks)
                             mothership_attacks = mothership_attacks + grid_attacks
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_attacks = nodec_text
                         grid_loic = m[8] # loic
                         self.decrypt(grid_key, grid_loic)
@@ -7412,7 +7388,7 @@ function runCommandX(cmd,params) {
                         try: # parse for int
                             grid_loic = int(grid_loic)
                             mothership_loic = mothership_loic + grid_loic
-                        except:
+                        except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                             grid_loic = nodec_text
                         if version > 17 or version == 17 or version == 16 or version == 15 or version == 12 or version == 11: 
                             grid_loris = m[9] # loris
@@ -7425,7 +7401,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_loris = int(grid_loris)
                                 mothership_loris = mothership_loris + grid_loris
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_loris = nodec_text
                         else: 
                             grid_loris = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not loris present
@@ -7438,7 +7414,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_loris = int(grid_loris)
                                 mothership_loris = mothership_loris + grid_loris
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_loris = nodec_text
                         if version > 17 or version == 17 or version == 16 or version == 15 or version == 12: 
                             grid_ufosyn = m[10] # ufosyn
@@ -7451,7 +7427,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_ufosyn = int(grid_ufosyn)
                                 mothership_ufosyn = mothership_ufosyn + grid_ufosyn
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ufosyn = nodec_text
                         else:
                             grid_ufosyn = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not ufosyn present
@@ -7464,7 +7440,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_ufosyn = int(grid_ufosyn)
                                 mothership_ufosyn = mothership_ufosyn + grid_ufosyn
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ufosyn = nodec_text
                         if version > 17 or version == 17 or version == 16 or version == 15: 
                             grid_spray = m[11] # spray
@@ -7477,7 +7453,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_spray = int(grid_spray)
                                 mothership_spray = mothership_spray + grid_spray
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_spray = nodec_text
                         else:
                             grid_spray = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not spray present
@@ -7490,7 +7466,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_spray = int(grid_spray)
                                 mothership_spray = mothership_spray + grid_spray
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_spray = nodec_text
                         if version > 17 or version == 17 or version == 16 or version == 15: 
                             grid_smurf = m[12] # smurf
@@ -7503,7 +7479,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_smurf = int(grid_smurf)
                                 mothership_smurf = mothership_smurf + grid_smurf
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_smurf = nodec_text
                         else:
                             grid_smurf = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not smurf present
@@ -7516,7 +7492,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_smurf = int(grid_smurf)
                                 mothership_smurf = mothership_smurf + grid_smurf
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_smurf = nodec_text
                         if version > 17 or version == 17 or version == 16 or version == 15: 
                             grid_xmas = m[13] # xmas
@@ -7529,7 +7505,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_xmas = int(grid_xmas)
                                 mothership_xmas = mothership_xmas + grid_xmas
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_xmas = nodec_text
                         else:
                             grid_xmas = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not xmas present
@@ -7542,7 +7518,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_xmas = int(grid_xmas)
                                 mothership_xmas = mothership_xmas + grid_xmas
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_xmas = nodec_text
                         if version > 17 or version == 17 or version == 16: 
                             grid_nuke = m[14] # nuke
@@ -7555,7 +7531,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_nuke = int(grid_nuke)
                                 mothership_nuke = mothership_nuke + grid_nuke
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_nuke = nodec_text
                         else:
                             grid_nuke = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not nuke present
@@ -7568,7 +7544,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_nuke = int(grid_nuke)
                                 mothership_nuke = mothership_nuke + grid_nuke
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_nuke = nodec_text
                         if version > 17 or version == 17: 
                             grid_tachyon = m[15] # tachyon
@@ -7581,7 +7557,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_tachyon = int(grid_tachyon)
                                 mothership_tachyon = mothership_tachyon + grid_tachyon
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_tachyon = nodec_text
                         else:
                             grid_tachyon = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not tachyon present
@@ -7594,7 +7570,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_tachyon = int(grid_tachyon)
                                 mothership_tachyon = mothership_tachyon + grid_tachyon
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_tachyon = nodec_text
                         if version > 17: 
                             grid_monlist = m[16] # monlist
@@ -7607,7 +7583,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_monlist = int(grid_monlist)
                                 mothership_monlist = mothership_monlist + grid_monlist
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_monlist = nodec_text
                             grid_fraggle = m[17] # fraggle
                             self.decrypt(grid_key, grid_fraggle)
@@ -7619,7 +7595,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_fraggle = int(grid_fraggle)
                                 mothership_fraggle = mothership_fraggle + grid_fraggle
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_fraggle = nodec_text
                             grid_sniper = m[18] # sniper
                             self.decrypt(grid_key, grid_sniper)
@@ -7631,7 +7607,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_sniper = int(grid_sniper)
                                 mothership_sniper = mothership_sniper + grid_sniper
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_sniper = nodec_text
                             grid_ufoack = m[19] # ufoack
                             self.decrypt(grid_key, grid_ufoack)
@@ -7643,7 +7619,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_ufoack = int(grid_ufoack)
                                 mothership_ufoack = mothership_ufoack + grid_ufoack
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ufoack = nodec_text
                             grid_uforst = m[20] # uforst
                             self.decrypt(grid_key, grid_uforst)
@@ -7655,7 +7631,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_uforst = int(grid_uforst)
                                 mothership_uforst = mothership_uforst + grid_uforst
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_uforst = nodec_text
                             grid_droper = m[21] # droper
                             self.decrypt(grid_key, grid_droper)
@@ -7667,7 +7643,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_droper = int(grid_droper)
                                 mothership_droper = mothership_droper + grid_droper
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_droper = nodec_text
                             grid_overlap = m[22] # overlap
                             self.decrypt(grid_key, grid_overlap)
@@ -7679,7 +7655,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_overlap = int(grid_overlap)
                                 mothership_overlap = mothership_overlap + grid_overlap
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_overlap = nodec_text
                             grid_pinger = m[23] # pinger
                             self.decrypt(grid_key, grid_pinger)
@@ -7691,7 +7667,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_pinger = int(grid_pinger)
                                 mothership_pinger = mothership_pinger + grid_pinger
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_pinger = nodec_text
                             grid_ufoudp = m[24] # ufoudp
                             self.decrypt(grid_key, grid_ufoudp)
@@ -7703,7 +7679,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_ufoudp = int(grid_ufoudp)
                                 mothership_ufoudp = mothership_ufoudp + grid_ufoudp
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ufoudp = nodec_text
                             if version > 26: # v2.0: 18 new mods at positions 25-42
                                 _new_pos = [
@@ -7771,7 +7747,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_monlist = int(grid_monlist)
                                 mothership_monlist = mothership_monlist + grid_monlist
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_monlist = nodec_text
                             grid_fraggle = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not fraggle present
                             self.decrypt(grid_key, grid_fraggle)
@@ -7783,7 +7759,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_fraggle = int(grid_fraggle)
                                 mothership_fraggle = mothership_fraggle + grid_fraggle
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_fraggle = nodec_text
                             grid_sniper = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not sniper present
                             self.decrypt(grid_key, grid_sniper)
@@ -7795,7 +7771,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_sniper = int(grid_sniper)
                                 mothership_sniper = mothership_sniper + grid_sniper
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_sniper = nodec_text
                             grid_ufoack = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not ufoack present
                             self.decrypt(grid_key, grid_ufoack)
@@ -7807,7 +7783,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_ufoack = int(grid_ufoack)
                                 mothership_ufoack = mothership_ufoack + grid_ufoack
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ufoack = nodec_text
                             grid_uforst = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not uforst present
                             self.decrypt(grid_key, grid_uforst)
@@ -7819,7 +7795,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_uforst = int(grid_uforst)
                                 mothership_uforst = mothership_uforst + grid_uforst
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_uforst = nodec_text
                             grid_droper = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not droper present
                             self.decrypt(grid_key, grid_droper)
@@ -7831,7 +7807,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_droper = int(grid_droper)
                                 mothership_droper = mothership_droper + grid_droper
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_droper = nodec_text
                             grid_overlap = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not overlap present
                             self.decrypt(grid_key, grid_overlap)
@@ -7843,7 +7819,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_overlap = int(grid_overlap)
                                 mothership_overlap = mothership_overlap + grid_overlap
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_overlap = nodec_text
                             grid_pinger = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not pinger present
                             self.decrypt(grid_key, grid_pinger)
@@ -7855,7 +7831,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_pinger = int(grid_pinger)
                                 mothership_pinger = mothership_pinger + grid_pinger
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_pinger = nodec_text
                             grid_ufoudp = str("2OwgWPTsDw8k6f6sgnGLOw8vAb1PSrs+NkeLNPxEyJO3ahKV0Q==") # not ufoudp present
                             self.decrypt(grid_key, grid_ufoudp)
@@ -7867,7 +7843,7 @@ function runCommandX(cmd,params) {
                             try: # parse for int
                                 grid_ufoudp = int(grid_ufoudp)
                                 mothership_ufoudp = mothership_ufoudp + grid_ufoudp
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_ufoudp = nodec_text
                         if version == 26:
                             grid_contact = m[25] # contact
@@ -7886,11 +7862,11 @@ function runCommandX(cmd,params) {
                                     if " " in grid_contact: # m[25] = grid_contact
                                         grid_contact = grid_contact.replace(" ","")
                                     grid_contact = "<a href=javascript:alert('"+str(grid_contact)+"');>View</a>" # js contact view
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view              
                             try:            
                                 grid_id = m[26] # id
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = '6666666666666666666666666666666666666' # fake id
                         elif version == 17:
                             grid_contact = m[16] # contact
@@ -7908,11 +7884,11 @@ function runCommandX(cmd,params) {
                                     if " " in grid_contact: # m[16] = grid_contact
                                         grid_contact = grid_contact.replace(" ","")
                                     grid_contact = "<a href=javascript:alert('"+str(grid_contact)+"');>View</a>" # js contact view
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view
                             try:            
                                 grid_id = m[17] # id
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = '6666666666666666666666666666666666666' # fake id
                         elif version == 16:
                             grid_contact = m[15] # contact
@@ -7930,11 +7906,11 @@ function runCommandX(cmd,params) {
                                     if " " in grid_contact: # m[15] = grid_contact
                                         grid_contact = grid_contact.replace(" ","")
                                     grid_contact = "<a href=javascript:alert('"+str(grid_contact)+"');>View</a>" # js contact view
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view
                             try:            
                                 grid_id = m[16] # id
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = '6666666666666666666666666666666666666' # fake id
                         elif version == 15:
                             grid_contact = m[14] # contact
@@ -7952,11 +7928,11 @@ function runCommandX(cmd,params) {
                                     if " " in grid_contact: # m[14] = grid_contact
                                         grid_contact = grid_contact.replace(" ","")
                                     grid_contact = "<a href=javascript:alert('"+str(grid_contact)+"');>View</a>" # js contact view
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view
                             try:            
                                 grid_id = m[15] # id
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = '6666666666666666666666666666666666666' # fake id
                         elif version == 12:
                             grid_contact = m[11] # contact
@@ -7974,11 +7950,11 @@ function runCommandX(cmd,params) {
                                     if " " in grid_contact: # m[11] = grid_contact
                                         grid_contact = grid_contact.replace(" ","")
                                     grid_contact = "<a href=javascript:alert('"+str(grid_contact)+"');>View</a>" # js contact view
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view
                             try:            
                                 grid_id = m[12] # id
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = '6666666666666666666666666666666666666' # fake id
                         elif version == 11:
                             grid_contact = m[10] # contact
@@ -7996,11 +7972,11 @@ function runCommandX(cmd,params) {
                                     if " " in grid_contact: # m[10] = grid_contact
                                         grid_contact = grid_contact.replace(" ","")
                                     grid_contact = "<a href=javascript:alert('"+str(grid_contact)+"');>View</a>" # js contact view
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view
                             try:            
                                 grid_id = m[11] # id
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = '6666666666666666666666666666666666666' # fake id
                         elif version == 10:
                             grid_contact = m[9] # contact
@@ -8018,11 +7994,11 @@ function runCommandX(cmd,params) {
                                     if " " in grid_contact: # m[9] = grid_contact
                                         grid_contact = grid_contact.replace(" ","")
                                     grid_contact = "<a href=javascript:alert('"+str(grid_contact)+"');>View</a>" # js contact view
-                                except:
+                                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                     grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view
                             try:            
                                 grid_id = m[10] # id
-                            except:
+                            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                                 grid_id = '6666666666666666666666666666666666666' # fake id
                         else: 
                             grid_contact = "<a href=javascript:alert('UNKNOWN!');>View</a>" # js error contact view
@@ -8034,7 +8010,7 @@ function runCommandX(cmd,params) {
                             grid_table += "<tr>" + ("<td align='center'>"+str(nodec_text)+"</td>")*25 + ("<td align='center'>"+str(nodec_text)+"</td>")*18 + "<td align='center'>"+str(grid_contact)+"</td></tr>"
                         else:
                             grid_table += "<tr><td align='center'>"+str(grid_nickname)+"</td><td align='center'>"+str(grid_ranking)+"</td><td align='center'>"+str(grid_totalchargo)+"</td><td align='center'>"+str(grid_dorking)+"</td><td align='center'>"+str(grid_transferred)+"</td><td align='center'>"+str(grid_maxchargo)+"</td><td align='center'>"+str(grid_missions)+"</td><td align='center'>"+str(grid_attacks)+"</td><td align='center'>"+str(grid_loic)+"</td><td align='center'>"+str(grid_loris)+"</td><td align='center'>"+str(grid_ufosyn)+"</td><td align='center'>"+str(grid_spray)+"</td><td align='center'>"+str(grid_smurf)+"</td><td align='center'>"+str(grid_xmas)+"</td><td align='center'>"+str(grid_nuke)+"</td><td align='center'>"+str(grid_tachyon)+"</td><td align='center'>"+str(grid_monlist)+"</td><td align='center'>"+str(grid_fraggle)+"</td><td align='center'>"+str(grid_sniper)+"</td><td align='center'>"+str(grid_ufoack)+"</td><td align='center'>"+str(grid_uforst)+"</td><td align='center'>"+str(grid_droper)+"</td><td align='center'>"+str(grid_overlap)+"</td><td align='center'>"+str(grid_pinger)+"</td><td align='center'>"+str(grid_ufoudp)+"</td><td align='center'>"+str(grid_memcached)+"</td><td align='center'>"+str(grid_chargen)+"</td><td align='center'>"+str(grid_cldap)+"</td><td align='center'>"+str(grid_ssdp)+"</td><td align='center'>"+str(grid_qotd)+"</td><td align='center'>"+str(grid_tftp)+"</td><td align='center'>"+str(grid_wsdisco)+"</td><td align='center'>"+str(grid_coap)+"</td><td align='center'>"+str(grid_mssql)+"</td><td align='center'>"+str(grid_arms)+"</td><td align='center'>"+str(grid_plex)+"</td><td align='center'>"+str(grid_netbios)+"</td><td align='center'>"+str(grid_ripv1)+"</td><td align='center'>"+str(grid_middlebox)+"</td><td align='center'>"+str(grid_slowread)+"</td><td align='center'>"+str(grid_goldeneye)+"</td><td align='center'>"+str(grid_rapidreset)+"</td><td align='center'>"+str(grid_finflood)+"</td><td align='center'>"+str(grid_contact)+"</td></tr>"
-                    except:
+                    except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                         grid_table += "<tr>" + ("<td align='center'>ERROR!</td>")*43 + "</tr>"
                 grid_table += "</table><br>"
                 l = time.ctime(os.path.getmtime(self.grid_file)) # get last modified time
@@ -8055,7 +8031,7 @@ function runCommandX(cmd,params) {
             wargames_join_flag = False # anti-join flag for non decrypted wargames
             try:
                 wargames_deckey = pGet["wargames_deckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 wargames_deckey = ""
             end_mark = "[Info] [AI] End of decryption."
             if wargames_deckey != "": # wargames decryption
@@ -8063,7 +8039,7 @@ function runCommandX(cmd,params) {
                 try: # read global army supply from configuration file (json)
                     with open(self.mothership_supplycfg_file) as data_file:
                         data = json.load(data_file)
-                except:
+                except (OSError, ValueError):
                     if os.path.exists(self.mothership_supplycfg_file) == True:
                         print('[Error] [AI] Cannot open: "core/json/supplycfg.json" -> [Aborting!]\n')
                         return
@@ -8157,7 +8133,7 @@ function runCommandX(cmd,params) {
                     try:
                         wargames_creation = strptime(wargames_creation, "%d-%m-%Y %H:%M:%S")
                         wargames_estimated = strptime(wargames_estimated, "%d-%m-%Y %H:%M:%S")
-                    except: # discarding errors also on panel
+                    except (ValueError, IndexError, KeyError, AttributeError, TypeError): # discarding errors also on panel
                         wargames_creation = now
                         wargames_estimated = now
                     if wargames_target == "KEY?": # allow to discard unencrypted wargames
@@ -8217,7 +8193,7 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_decrypt_links"] = "<pre>Waiting for decrypting results...</pre>"
             try:
                 link_deckey = pGet["link_deckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 link_deckey = ""
             end_mark = "[Info] [AI] End of decryption."
             if link_deckey != "": # links decryption
@@ -8272,7 +8248,7 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_decrypt_streams"] = "<pre>Waiting for decrypting results...</pre>"
             try:
                 stream_deckey = pGet["stream_deckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 stream_deckey = ""
             end_mark = "[Info] [AI] End of decryption."
             if stream_deckey != "": # streams decryption
@@ -8331,7 +8307,7 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_decrypt_tv"] = "<pre>Waiting for decrypting results...</pre>"
             try:
                 tv_deckey = pGet["tv_deckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 tv_deckey = ""
             end_mark = "[Info] [AI] End of decryption."
             if tv_deckey != "": # tv decryption
@@ -8357,7 +8333,7 @@ function runCommandX(cmd,params) {
                                 url_tv = nodec_text
                         else:
                             url_tv = nodec_text
-                    except:
+                    except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                         url_tv = nodec_text
                     self.decryptedtext = "" # clean decryptedtext buffer
                     if url_tv != nodec_text:
@@ -8399,7 +8375,7 @@ function runCommandX(cmd,params) {
             self.pages["/cmd_decrypt_globalnet"] = "<pre>Waiting for decrypting results...</pre>"
             try:
                 globalnet_deckey = pGet["globalnet_deckey"]
-            except:
+            except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 globalnet_deckey = ""
             end_mark = "[Info] [AI] End of decryption."
             if globalnet_deckey != "": # globalnet decryption

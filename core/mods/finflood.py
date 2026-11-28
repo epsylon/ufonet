@@ -41,7 +41,7 @@ def ripperize(ip, sport, rounds):
                 print("[Info] [AI] [RIPPER] FIN flux ["+str(n)+"] from ["+src_ip+"] -> [HIT!]")
             except Exception:
                 print("[Error] [AI] [RIPPER] Failed FIN flux ["+str(n)+"]")
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [RIPPER] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class FINFLOOD(object):

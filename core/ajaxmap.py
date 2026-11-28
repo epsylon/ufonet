@@ -12,6 +12,7 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 import socket, threading, re, os, time, base64, traceback
 import webbrowser, subprocess, json, sys, shlex
 import urllib.request, urllib.error
+import http.client
 from urllib.parse import urlparse as urlparse
 from .main import UFONet
 try:
@@ -92,7 +93,7 @@ class AjaxMap(object):
                     if not chunk:
                         break
                     fp.write(chunk)
-        except:
+        except (OSError, socket.error, ssl.SSLError, urllib.error.URLError, http.client.HTTPException, UnicodeDecodeError):
             traceback.print_exc()
 
     def download_maps(self):
@@ -108,7 +109,7 @@ class AjaxMap(object):
         try: # mirror 1
             print("\n[Info] [AI] Fetching maps from 'Turina Server':", self.geo_db_mirror1 + "\n")
             response = self.retrieve(self.geo_db_mirror1, 'maps.tar.gz')
-        except:
+        except Exception:  # was: bare except
             print(("[Error] [AI] Something wrong fetching maps from remote servers! -> [Aborting!]"), "\n")
             traceback.print_exc()
             return False #sys.exit(2)
@@ -155,7 +156,7 @@ class AjaxMap(object):
         # retrieve and allocate geoip data
         try:
             ip = socket.gethostbyname(url.netloc)
-        except:
+        except (OSError, socket.error, ssl.SSLError):
             try:
                 import dns.resolver
                 r = dns.resolver.Resolver()
@@ -163,7 +164,7 @@ class AjaxMap(object):
                 a = r.resolve(url.netloc, "A") # A record
                 for rd in a:
                     ip = str(rd)
-            except:
+            except Exception:  # was: bare except
                 self._err= "ufomsg('<font color='yellow'>[Error] [AI]</font> GeoIP: hostbyname failed for "+str(url.netloc)+"...')"
                 return None
         if ip:
@@ -171,32 +172,32 @@ class AjaxMap(object):
                 geo_zombie['ip'] = ip
                 try:
                     record = self._geoip.record_by_addr(ip)
-                except:
+                except Exception:  # was: bare except
                     self._err= "ufomsg('<font color='yellow'>[Error] [AI] </font> GeoIP: lookup failed for "+ip+", page reload required...')"
                     return None
                 try:
                     asn = self._geoasn.org_by_addr(ip)
                     if asn is not None:
                         geo_zombie['asn'] = asn
-                except:
+                except Exception:  # was: bare except
                     geo_zombie['asn'] = 'No ASN provided'
                 try:
                     geo_zombie['host_name'] = socket.gethostbyaddr(ip)[0]
-                except:
+                except (OSError, socket.error, ssl.SSLError):
                     geo_zombie['host_name'] = 'No hostname'
                 try:
                     longitude = str(float(record['longitude']))
                     geo_zombie['longitude'] = longitude
                     latitude = str(float(record['latitude']))
                     geo_zombie['latitude'] = latitude
-                except:
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                     pass
                 try:
                     geo_zombie['country'] = record["country_name"]
                     geo_zombie['country_code'] = record["country_code"].lower()
                     if record['city'] is not None:
                         geo_zombie['city'] = record["city"]
-                except:
+                except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                     pass
         else:
             geo_zombie = None

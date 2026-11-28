@@ -49,7 +49,7 @@ def cipherize(ip, rounds):
                     print("[Info] [AI] [CIPHER] Decoded 'glyph' ["+str(n)+"] IS INTERACTING WITH ["+r+"] -> [AMPLIFYING!]")
                 except Exception:
                     print("[Info] [AI] [CIPHER] Decoded 'glyph' ["+str(n)+"] FAILED to reach ["+r+"] -> [PASSING!]")
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [CIPHER] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class NETBIOS(object):

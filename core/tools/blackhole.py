@@ -27,7 +27,7 @@ class AI(Thread):
                 if f[-3:] == '.gz':
                     print("[Info] [AI] Found meat in "+str(f))
                     self.meats.append(f)
-        except:
+        except OSError:
             print("[info] [AI] No meat in the fridge "+self.tmp_dir + "blackhole")
             traceback.print_exc()
         return self.meats != []
@@ -97,7 +97,7 @@ class AI(Thread):
         f_tmp = open(self.tmp_dir + 'meat.tmp','wb')
         try:
             subprocess.call('../../ufonet --force-yes -t "'+self.tmp_dir+'meat.txt"', shell=True, stdout=f_tmp) # testing zombies (GET) (path: core/tools/blackhole.py)
-        except:
+        except OSError:
             pass
         f_tmp.close()
         f_tmp = open(self.tmp_dir + 'meat.tmp')
@@ -324,7 +324,7 @@ class Eater(Thread):
         while 1:
             try:
                 data = self.client.recv(4096).decode("utf-8")
-            except:
+            except (OSError, socket.error, ssl.SSLError, UnicodeDecodeError):
                 data = ""
             if not data:
                 break
@@ -452,7 +452,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'abductions.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'abductions.txt.gz' file in "+self.target_dir)
                 abductions_fail = abductions_fail + 1
         else:
@@ -462,7 +462,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'troops.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'troops.txt.gz' file in "+self.target_dir)
                 troops_fail = troops_fail + 1
         else:
@@ -472,7 +472,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'robots.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'robots.txt.gz' file in "+self.target_dir)
                 robots_fail = robots_fail + 1
         else:
@@ -482,7 +482,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'drones.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'drones.txt.gz' file in "+self.target_dir)
                 drones_fail = drones_fail + 1
         else:
@@ -492,7 +492,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'reflectors.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'reflectors.txt.gz' file in "+self.target_dir)
                 reflectors_fail = reflectors_fail + 1
         else:
@@ -502,7 +502,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'warps.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'warps.txt.gz' file in "+self.target_dir)
                 ntps_fail = ntps_fail + 1
         else:
@@ -512,7 +512,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'crystals.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'crystals.txt.gz' file in "+self.target_dir)
                 dnss_fail = dnss_fail + 1
         else:
@@ -522,7 +522,7 @@ class BlackHole ( Thread ):
             try:
                 fc = gzip.open(self.target_dir+'bosons.txt.gz', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] Not 'bosons.txt.gz' file in "+self.target_dir)
                 snmps_fail = snmps_fail + 1
         else:
@@ -605,7 +605,7 @@ class BlackHole ( Thread ):
             print("\n[Info] [AI] [BlackHole] All up and running...")
             while self.blackray.shining and not self.absorber.overflow and self.computer.power_on:
                 time.sleep(1)
-        except:
+        except Exception:  # was: bare except
             traceback.print_exc()
         self.awaken()
         print("[Info] [AI] [Blackhole] Lifespan is up...")

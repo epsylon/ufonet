@@ -1,4 +1,4 @@
-#!/usr/bin/env python3 
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-"
 """
 This file is part of the UFONet project, https://ufonet.03c8.net
@@ -9,33 +9,37 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-################################################################### 
+###################################################################
 # Code extracted from project: AnonTwi (anontwi.03c8.net)
+#   - the AES-256-CFB + HMAC-SHA1 scheme now lives in core/crypto.py
+#     (shared with core/main.py and core/webgui.py); this module keeps the
+#     tool's own API (Cipher, generate_key) on top of it.
 ###################################################################
 
-KEY_SIZE = 32
-BLOCK_SIZE = 16
-MAC_SIZE = 20
-
 import base64
-import hmac
 from os import urandom
-from hashlib import sha1, sha256
 from Cryptodome.Cipher import AES
 
+try:
+    from ..crypto import KEY_SIZE, BLOCK_SIZE, MAC_SIZE
+    from ..crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, encrypt as _crypto_encrypt, decrypt as _crypto_decrypt
+except ImportError: # run as a plain script (python3 core/tools/crypter.py)
+    from core.crypto import KEY_SIZE, BLOCK_SIZE, MAC_SIZE
+    from core.crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, encrypt as _crypto_encrypt, decrypt as _crypto_decrypt
+
+def _passphrase(key):
+    # core.crypto derives from the passphrase as str while this module keeps the
+    # raw-bytes key convention (keys arrive base64-decoded): hand core.crypto the
+    # str those bytes were built from so both schemes derive identical keys.
+    if isinstance(key, (bytes, bytearray)):
+        key = bytes(key).decode("utf-8")
+    return key
+
 def hmac_sha1(key, msg):
-    return hmac.new(key, msg, sha1).digest()
+    return _crypto_hmac_sha1(key, msg) # [extracted to core/crypto.py]
 
 def derive_keys(key):
-    h = sha256()
-    h.update(key)
-    h.update('cipher'.encode('utf-8'))
-    cipher_key = h.digest()
-    h = sha256()
-    h.update(key)
-    h.update('mac'.encode('utf-8'))
-    mac_key = h.digest()
-    return (cipher_key, mac_key)
+    return _crypto_derive_keys(_passphrase(key)) # [extracted to core/crypto.py]
 
 def generate_key():
     return base64.b64encode(urandom(KEY_SIZE))
@@ -47,7 +51,7 @@ class Cipher(object):
         self.key = self.set_key(key)
         self.text = self.set_text(text)
         self.mode = AES.MODE_CFB
-  
+
     def set_key(self, key):
         try:
             key = base64.b64decode(key)
@@ -57,43 +61,24 @@ class Cipher(object):
         return self.key
 
     def set_text(self, text):
-        self.text = text.encode("utf-8") 
+        self.text = text.encode("utf-8")
         return self.text
 
     def encrypt(self):
         if BLOCK_SIZE + len(self.text) + MAC_SIZE > 105:
             self.text = self.text[:105 - BLOCK_SIZE - MAC_SIZE]
-        (cipher_key, mac_key) = derive_keys(self.key)
-        iv = urandom(BLOCK_SIZE)
-        aes = AES.new(cipher_key, self.mode, iv)
-        ciphertext = aes.encrypt(self.text)
-        mac = hmac_sha1(mac_key, iv + ciphertext)
-        return base64.b64encode(iv + ciphertext + mac)
+        # core.crypto.encrypt() returns the blob as str, the tool returns bytes
+        return _crypto_encrypt(_passphrase(self.key), self.text.decode("utf-8")).encode("utf-8")
 
     def decrypt(self):
-        try:
-            iv_ciphertext_mac = base64.b64decode(self.text)
-        except:
-            try:
-                padding = len(self.text) % 4
-                if padding == 1:
-                    return ''
-                elif padding == 2:
-                    self.text += b'=='
-                elif padding == 3:
-                    self.text += b'='
-                iv_ciphertext_mac = base64.b64decode(self.text)
-            except TypeError:
-                return None
-        iv = iv_ciphertext_mac[:BLOCK_SIZE]
-        ciphertext = iv_ciphertext_mac[BLOCK_SIZE:-MAC_SIZE]
-        mac = iv_ciphertext_mac[-MAC_SIZE:]
-        (cipher_key, mac_key) = derive_keys(self.key)
-        expected_mac = hmac_sha1(mac_key, iv + ciphertext)
-        if mac != expected_mac:
-            return None
-        aes = AES.new(cipher_key, self.mode, iv)
-        return aes.decrypt(ciphertext)
+        # core.crypto.decrypt() hands back the plaintext as str (valid utf-8) or
+        # as bytes (not utf-8 decodable); the tool always returned bytes
+        _out = _crypto_decrypt(_passphrase(self.key), self.text)
+        if isinstance(_out, str):
+            if _out == '':
+                return '' # malformed-length payload (as before)
+            return _out.encode("utf-8")
+        return _out # bytes: non-utf8 plaintext | None: MAC mismatch
 
 if __name__ == "__main__":
     print("\nUFONet Crypter (AES256+HMAC-SHA1) -> (140 plain text chars = 69 encrypted chars)\n")

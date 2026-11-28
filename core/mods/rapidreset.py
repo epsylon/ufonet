@@ -78,7 +78,7 @@ def flashbangize(target_host, target_port, rounds):
                 sock.close()
             except Exception as e:
                 print("[Error] [AI] [FLASHBANG] Pulse ["+str(n)+"] failed: " + type(e).__name__)
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [FLASHBANG] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class RAPIDRESET(object):

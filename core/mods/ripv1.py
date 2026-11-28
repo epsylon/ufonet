@@ -51,7 +51,7 @@ def halcyonize(ip, rounds):
                     print("[Info] [AI] [HALCYON] Traced 'route' ["+str(n)+"] IS INTERACTING WITH ["+r+"] -> [AMPLIFYING!]")
                 except Exception:
                     print("[Info] [AI] [HALCYON] Traced 'route' ["+str(n)+"] FAILED to reach ["+r+"] -> [PASSING!]")
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [HALCYON] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class RIPV1(object):

@@ -46,7 +46,7 @@ def polishize(ip, rounds):
                     print("[Info] [AI] [POLISH] Wiped 'mirror' ["+str(n)+"] IS INTERACTING WITH ["+r+"] -> [AMPLIFYING!]")
                 except Exception:
                     print("[Info] [AI] [POLISH] Wiped 'mirror' ["+str(n)+"] FAILED to reach ["+r+"] -> [PASSING!]")
-    except:
+    except Exception:  # was: bare except
         print("[Error] [AI] [POLISH] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class ARMS(object):

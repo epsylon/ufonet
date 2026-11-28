@@ -36,7 +36,7 @@ class Paster(Thread):
                 print('[Info] [AI] Got copy from', addr)
                 try:
                     data = conn.recv(4096).decode("utf-8")
-                except:
+                except (OSError, socket.error, ssl.SSLError, UnicodeDecodeError):
                     data = None
                     pass
                 print ("[Info] [AI] Stream received:", repr(data))
@@ -108,7 +108,7 @@ class Grider ( Thread ):
             try:
                 fc = open(self.target_dir+'grid.txt', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] No 'grid.txt' file in "+self.target_dir)
                 grid_fail = grid_fail + 1
         else:
@@ -118,7 +118,7 @@ class Grider ( Thread ):
             try:
                 fc = open(self.target_dir+'board.txt', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] No 'board.txt' file in "+self.target_dir)
                 board_fail = board_fail + 1
         else:
@@ -128,7 +128,7 @@ class Grider ( Thread ):
             try:
                 fc = open(self.target_dir+'wargames.txt', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] No 'wargames.txt' file in "+self.target_dir)
                 wargames_fail = wargames_fail + 1
         else:
@@ -138,7 +138,7 @@ class Grider ( Thread ):
             try:
                 fc = open(self.target_dir+'links.txt', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] No 'links.txt' file in "+self.target_dir)
                 links_fail = links_fail + 1
         else:
@@ -148,7 +148,7 @@ class Grider ( Thread ):
             try:
                 fc = open(self.target_dir+'streams.txt', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] No 'streams.txt' file in "+self.target_dir)
                 streams_fail = streams_fail + 1
         else:
@@ -158,7 +158,7 @@ class Grider ( Thread ):
             try:
                 fc = open(self.target_dir+'globalnet.txt', 'wb')
                 fc.close()
-            except:
+            except OSError:
                 print("[Error] [AI] No 'globalnet.txt' file in "+self.target_dir)
                 globalnet_fail = globalnet_fail + 1
         else:
@@ -215,7 +215,7 @@ class Grider ( Thread ):
             print("\n[Info] [AI] [Grider] Sheets are all up and ready...")
             while self.paster.clean:
                 time.sleep(1)
-        except:
+        except Exception:  # was: bare except
             traceback.print_exc()
         self.cut()
         print("[Info] [AI] [Grider] Finished!!!")
