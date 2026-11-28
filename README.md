@@ -153,6 +153,44 @@ on a direct-connect P2P architecture.
 
 ----------
 
+#### Decentralized sharing (I2P + magnet torrents):
+
+  UFONet can share its 'zombies' rosters without the old hardcoded blackhole server: publish your lists
+  as gzip blobs (same legacy names) into a folder, seed that folder as a magnet torrent on your own I2P
+  router (i2psnark) and hand the magnet link to your peers. No host to point at, no HTTP upload that
+  identifies the seeder.
+
+  Peers do the mirror image: --magnet loads their magnet links into i2psnark, downloads land in the p2p
+  folder, and --p2p-sync merges them into botnet/*.txt after a dry-run count and a confirmation, so
+  nothing is ever written by surprise. .i2p peers are dialled through the router's HTTP proxy (an .i2p
+  address's port is dropped, because the proxy decides where it connects), while clearnet works as before.
+
+  --discover-peers rebuilds the community peer list from data/nodes.txt + data/globalnet.txt (same key
+  scheme as before, I2P-aware), and --deploy-agent re-fetches signed payload catalogs: the HMAC-SHA1
+  signature is verified before any download and every file's sha256 before any write. All of it is opt-in
+  - with none of these flags UFONet behaves exactly as before (same banner, same legacy flags).
+
+  | flag | default | what it does |
+  |---|---|---|
+  | `--magnet FILE` | - | Load magnet link(s) file into the swarm sync (repeatable) |
+  | `--p2p-dir DIR` | `shared_bots/` | Folder where shared rosters land (i2psnark's download dir) |
+  | `--p2p-sync` | off | Merge rosters found in the p2p folder into the local botnet lists |
+  | `--share-torrent` | off | Publish local rosters as gzip blobs into the p2p folder |
+  | `--i2p-router URL` | `http://127.0.0.1:7657` | I2P router console base URL |
+  | `--i2p-proxy URL` | `http://127.0.0.1:4444` | HTTP proxy used to dial .i2p hosts |
+  | `--i2p-router-auth S` | - | Basic credential for a protected router console |
+  | `--discover-peers` | off | Discover community peers (nodes + globalnet, I2P-aware) and save them |
+  | `--peers-file FILE` | `data/peers.txt` | Where discovered peers are saved |
+  | `--deploy-agent [DIR]` | `payloads/` | Signed payload auto-redeploy pass (verified before any write) |
+  | `--manifest FILE` | `<DIR>/payload-manifest.json` | Signed payload manifest file (for `--deploy-agent`) |
+  | `--manifest-key KEY` | built-in crypto key | Shared passphrase for manifest signature verification |
+  | `--force-redeploy` | off | Re-fetch every manifest entry, ignoring local hashes |
+
+  Full operator guide (threat/trust model, router setup, the sharing loop, .i2p notes, troubleshooting and
+  the legacy-vs-p2p mapping): docs/P2P.md
+
+----------
+
 ####  License:
 
   UFONet is released under the GPLv3. You can find the full license text
