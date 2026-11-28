@@ -12,6 +12,7 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 from __future__ import annotations
 
 import logging
+import os
 from typing import Iterable
 
 from ._botnet import is_placeholder # re-export: single source of truth for placeholder detection
@@ -26,8 +27,14 @@ __all__ = [
 
 def read_entries(path: str) -> list[str]:
     """Read a bot list file: strip whitespace/newlines, drop blank and '#'
-    comment lines, dedupe preserving first-seen order. Missing/unreadable
-    file -> [] (never raises)."""
+    comment lines, dedupe preserving first-seen order.
+
+    A MISSING file yields [] (the normal "no roster yet" case). Any other
+    failure (permissions, a directory, a stale handle, a NUL in the path)
+    PROPAGATES: treating "cannot read" as "empty" would let a later merge
+    rewrite an unreadable roster from the incoming entries alone and destroy
+    it. Same catch-tuple as core.settings.count_lines.
+    """
     entries = []
     seen = set()
     try:
@@ -40,9 +47,11 @@ def read_entries(path: str) -> list[str]:
                     continue
                 seen.add(entry)
                 entries.append(entry)
-    except OSError as e:
-        LOG.debug("roster: cannot read %s: %s", path, e)
+    except FileNotFoundError:
         return []
+    except (OSError, UnicodeError, TypeError, ValueError) as e:
+        LOG.debug("roster: cannot read %s: %s", path, e)
+        raise
     return entries
 
 def load_category(path: str, drop_placeholders: bool = False) -> list[str]:
@@ -60,7 +69,11 @@ def load_all(settings: Settings | None = None, drop_placeholders: bool = False) 
         settings = Settings()
     roster = {}
     for category, path in settings.BOTNET_FILES.items():
-        roster[category] = load_category(path, drop_placeholders=drop_placeholders)
+        try:
+            roster[category] = load_category(path, drop_placeholders=drop_placeholders)
+        except OSError as e:
+            LOG.warning("roster: cannot load %s (%s) -> treating as empty", category, e)
+            roster[category] = []
     return roster
 
 def merge_entries(existing: Iterable[str], incoming: Iterable[str]) -> list[str]:
@@ -69,7 +82,9 @@ def merge_entries(existing: Iterable[str], incoming: Iterable[str]) -> list[str]
     merged = []
     seen = set()
     for raw in list(existing) + list(incoming):
-        entry = str(raw).strip()
+        if not isinstance(raw, str):
+            continue  # a peer's junk must not become the string "None" in a list
+        entry = raw.strip()
         if not entry or entry.startswith('#'):
             continue
         if entry in seen:
@@ -80,15 +95,29 @@ def merge_entries(existing: Iterable[str], incoming: Iterable[str]) -> list[str]
 
 def write_entries(path: str, entries: Iterable[str]) -> int:
     """Write entries one per line (trailing newline). Returns the count
-    written, or -1 on OSError (never raises)."""
+    written, or -1 on OSError (never raises).
+
+    ATOMIC on purpose: the legacy merge path appended with open(path, 'a'),
+    and the first rewrite funnelled through open(path, 'w') truncated the
+    file at open() -- a crash mid-write (Ctrl-C, ENOSPC, kill) left a partial
+    roster and destroyed every entry not yet re-written. Writing to a temp
+    file in the same directory and os.replace()ing it makes the swap
+    all-or-nothing, the same pattern core/herd.py uses for its HTML report.
+    """
     count = 0
+    tmp = "%s.tmp.%d" % (path, os.getpid())
     try:
-        with open(path, 'w', encoding='utf-8') as f:
+        with open(tmp, 'w', encoding='utf-8') as f:
             for entry in entries:
-                f.write(str(entry) + '\n')
+                f.write(entry + '\n')
                 count += 1
+        os.replace(tmp, path)
     except OSError as e:
-        LOG.debug("roster: cannot write %s: %s", path, e)
+        LOG.warning("roster: cannot write %s: %s", path, e)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
         return -1
     return count
 
@@ -96,11 +125,19 @@ def merge_category_file(path: str, incoming: Iterable[str], dry_run: bool = True
     """Merge incoming entries into a bot list file.
     dry_run=True  -> (num_new, new_entries) without touching the file.
     dry_run=False -> same tuple, after rewriting the merged list."""
-    existing = read_entries(path)
+    try:
+        existing = read_entries(path)
+    except OSError as e:
+        # "cannot read" is not "empty": refuse to rewrite a file we cannot
+        # read, instead of destroying whatever it holds.
+        LOG.warning("roster: refusing to merge into unreadable %s (%s)", path, e)
+        return 0, []
     merged = merge_entries(existing, incoming)
     known = set(existing)
     new_entries = [entry for entry in merged if entry not in known]
     num_new = len(new_entries)
     if not dry_run:
-        write_entries(path, merged)
+        if write_entries(path, merged) < 0:
+            LOG.warning("roster: merged entries for %s were NOT written", path)
+            return 0, []
     return num_new, new_entries

@@ -76,8 +76,11 @@ class Herd(object):
                     self.total_size+=result[2]
                     if zombie in self.stats:
                         self.stats[zombie].append(result)
-            except (KeyError, IndexError, ValueError, TypeError, AttributeError):
-                pass # was: bare except | never let bookkeeping kill the reporting thread
+            except Exception:
+                # was: bare except | never let bookkeeping kill the reporting
+                # thread: a reply shape we did not foresee (an object whose
+                # comparison or arithmetic raises) is dropped, as before.
+                pass
 
     # head count (+/- headless zombies)
     # active thread count = 1 principal + 1/zombie
@@ -227,26 +230,39 @@ class Herd(object):
                         entry['retries']+=1
                 except (KeyError, IndexError, ValueError, TypeError, AttributeError): # was: bare except | no connection record for this zombie -> no retry counted
                     entry['retries']=entry['retries'] # black magic!
-                entry['time']+=line[1]
-                if line[1]>entry['max_time']: 
-                    entry['max_time']=line[1]
-                if line[1]<entry['min_time']: 
-                    entry['min_time']=line[1]
-                entry['size']+=line[2]
-                if line[2]>entry['max_size']: 
-                    entry['max_size']=line[2]
-                if line[2]<entry['min_size']: 
-                    entry['min_size']=line[2]
+                try:
+                    entry['time']+=line[1]
+                    if line[1]>entry['max_time']:
+                        entry['max_time']=line[1]
+                    if line[1]<entry['min_time']:
+                        entry['min_time']=line[1]
+                    entry['size']+=line[2]
+                    if line[2]>entry['max_size']:
+                        entry['max_size']=line[2]
+                    if line[2]<entry['min_size']:
+                        entry['min_size']=line[2]
+                except (TypeError, ValueError, IndexError, KeyError):
+                    # non-numeric reply element: count nothing for this line
+                    # instead of crashing the whole statistics pass
+                    pass
             if entry['fails'] == 0:
                 self.zero_fails +=1
-            entry['min_time'] = str(datetime.timedelta(seconds=entry['min_time']))
-            entry['avg_time'] = str(datetime.timedelta(seconds=entry['time']/len(zs)))
-            entry['max_time'] = str(datetime.timedelta(seconds=entry['max_time']))
-            entry['time'] = str(datetime.timedelta(seconds=entry['time']))
-            entry['min_size'] = self.sizeof_fmt(int(entry['min_size']))
-            entry['avg_size'] = self.sizeof_fmt(int(entry['size']/len(zs)))
-            entry['max_size'] = self.sizeof_fmt(int(entry['max_size']))
-            entry['size']=self.sizeof_fmt(int(entry['size']))
+            try:
+                entry['min_time'] = str(datetime.timedelta(seconds=entry['min_time']))
+                entry['avg_time'] = str(datetime.timedelta(seconds=entry['time']/len(zs)))
+                entry['max_time'] = str(datetime.timedelta(seconds=entry['max_time']))
+                entry['time'] = str(datetime.timedelta(seconds=entry['time']))
+                entry['min_size'] = self.sizeof_fmt(int(entry['min_size']))
+                entry['avg_size'] = self.sizeof_fmt(int(entry['size']/len(zs)))
+                entry['max_size'] = self.sizeof_fmt(int(entry['max_size']))
+                entry['size']=self.sizeof_fmt(int(entry['size']))
+            except (TypeError, ValueError, ZeroDivisionError):
+                # non-numeric reply shape: keep the counters, report the
+                # human-readable fields as n/a instead of crashing the pass
+                entry['min_time'] = entry['avg_time'] = entry['max_time'] = 'n/a'
+                entry['time'] = 'n/a'
+                entry['min_size'] = entry['avg_size'] = entry['max_size'] = 'n/a'
+                entry['size'] = 'n/a'
             if entry['fails'] > out['max_fails']:
                 out['max_fails'] = entry['fails']
                 out['max_failz'] = zombie_stat
