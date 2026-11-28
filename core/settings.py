@@ -9,12 +9,14 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
+from __future__ import annotations
+
 from dataclasses import dataclass
 
 # botnet categories that are counted/loaded by the core (see core/options.py)
-BOTNET_CATEGORIES = ("zombies", "aliens", "droids", "ucavs", "rpcs", "dnss", "ntps", "snmps")
+BOTNET_CATEGORIES: tuple[str, ...] = ("zombies", "aliens", "droids", "ucavs", "rpcs", "dnss", "ntps", "snmps")
 
-def count_lines(path):
+def count_lines(path: str) -> int:
     """Return the number of lines of *path* (as an int).
 
     Replaces the old inline `len(f.readlines())` counting helpers
@@ -97,7 +99,7 @@ class Settings:
     referer: str = '' # black magic (default HTTP 'Referer' header)
 
     @property
-    def BOTNET_FILES(self):
+    def BOTNET_FILES(self) -> dict[str, str]:
         """dict of botnet category -> source path (the 8 attackable categories)."""
         return {
             "zombies": self.zombies_file,

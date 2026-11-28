@@ -101,4 +101,14 @@ CLI additions (new flags, all optional, zero effect on existing flags):
 |------|-----------|-------|
 | 2026-11-29 | branch `redesign`, baseline 31/31 green | done |
 | 2026-11-29 | wave 1 (5 subagents): settings.py, config.py+options.py, crypto.py, net.py, p2p/torrent.py + tests | done (cc8df55, 9b3c237, 8c95502) |
-| 2026-11-29 | wave 2 (7 subagents): state.py, roster.py, p2p/swarm.py, p2p/discovery.py, p2p/agent.py, quality sweeps (mods / tools+webgui) + tests | running |
+| 2026-11-29 | wave 2 (7 subagents): state.py, roster.py, p2p/swarm.py, p2p/discovery.py, p2p/agent.py, quality sweeps (mods / tools+webgui) + tests | done (c75013c, 89270c8, 72bb3d6, d072629) |
+| 2026-11-29 | p2p CLI wired (--magnet/--p2p-dir/--p2p-sync/--share-torrent/--i2p-*/--discover-peers/--deploy-agent) + `_run_p2p_pass` | done (89270c8) |
+| 2026-11-29 | main.py EUID chain deduplicated (15 blocks -> 1 table loop, 165 -> 27 lines) | done (39fa9fd) |
+| 2026-11-29 | wave 3: docs (docs/P2P.md + README section), CLI-contract suite, type hints on 11 modules, engine sweep (herd/zombie/crypto) | done (b033048, 2bd01e4) |
+
+## Progress summary
+
+- **Suite**: 31/31 baseline -> **43/43 green** (12 new suites)
+- **main.py**: 6,782 -> 6,549 lines and dropping; god-class state/config/roster/crypto extracted
+- **Bare excepts**: 450 replaced (135 mods, 315 tools/webgui + engine sweep pending)
+- **Bugs fixed**: `int("broken!")` startup crash, `model.txt` NameError, `auth[:7]` double-prefix, `.i2p` port handling

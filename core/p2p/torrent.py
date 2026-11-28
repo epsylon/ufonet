@@ -65,7 +65,7 @@ I2P_HTTP_PROXY = "http://127.0.0.1:4444"
 
 NONCE_RE = re.compile(r'name=["\']nonce["\'][^>]*value=["\']([^"\']+)["\']')
 # Markers the router console shows while it is still starting up.
-_NOT_READY = ("starting", "integrating", "firewalled", "testing network")
+_NOT_READY: tuple[str, ...] = ("starting", "integrating", "firewalled", "testing network")
 _READY_MARKER = "I2P Router Console"
 
 

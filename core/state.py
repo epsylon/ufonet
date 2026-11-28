@@ -10,6 +10,8 @@ with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA 02110-1301  USA
 """
 
+from __future__ import annotations
+
 """Mutable per-run state of a UFONet attack round.
 
 Extracted from the ~90 counter/list attributes that used to live inline in
@@ -108,11 +110,11 @@ _DEFAULTS = (
 class RunState(object):
     """Mutable per-run state of one UFONet round (see module docstring)."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._apply_defaults()
 
     # --- internals ---------------------------------------------------------
-    def _apply_defaults(self):
+    def _apply_defaults(self) -> None:
         """(Re)initialize every field from `_DEFAULTS`.
 
         Mutable defaults are produced by their factory, so no list is ever
@@ -125,7 +127,7 @@ class RunState(object):
                 setattr(self, _name, _default)
 
     # --- API ---------------------------------------------------------------
-    def add_discarded(self, zombie):
+    def add_discarded(self, zombie: object) -> None:
         """Record a purged [Zombie].
 
         Mirrors the two lines used by core/zombie.py (and core/main.py):
@@ -136,7 +138,7 @@ class RunState(object):
         self.discardzombies.append(zombie)
         self.num_discard_zombies = self.num_discard_zombies + 1
 
-    def snapshot(self):
+    def snapshot(self) -> dict:
         """Flat dict {field name: value} of the current state (debug/wiring).
 
         List fields are returned as copies so that inspecting the snapshot
@@ -150,12 +152,12 @@ class RunState(object):
             out[_name] = value
         return out
 
-    def reset(self):
+    def reset(self) -> None:
         """Restore every field to its initial value (fresh lists)."""
         self._apply_defaults()
 
 
-def field_names():
+def field_names() -> list[str]:
     """The ordered list of RunState field names (handy for wiring/tests)."""
     return [name for name, _ in _DEFAULTS]
 

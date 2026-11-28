@@ -10,6 +10,7 @@ with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
 
+from __future__ import annotations
 
 import argparse
 import math
@@ -31,7 +32,7 @@ NODES_FILE = _SETTINGS.nodes_file # set source path to retrieve 'nodes'
 GLOBALNET_FILE = _SETTINGS.globalnet_file # set source path to retrieve 'globalnet'
 
 
-def count_lines(path):
+def count_lines(path: str) -> int:
     """Retrieve the number of lines of a botnet/data source file.
 
     Delegates to core.settings.count_lines: the old inline helper returned the
@@ -41,19 +42,19 @@ def count_lines(path):
     return _count_lines(path)
 
 
-def extract_sengines():
+def extract_sengines() -> int:
     sengines = ["Bing", "DuckDuckGo", "Brave", "Mojeek", "Yahoo", "Startpage", "Ecosia"]
     sengines = len(sengines)
     return sengines
 
 
-def extract_tools():
+def extract_tools() -> int:
     tools = ["CYPTER", "NETWORK", "XRAY", "WARPER", "INSPECTOR", "ABDUCTOR", "AI.BOTNET", "AI.GUI", "AI.STATS", "AI.EVASIVE", "BLACKHOLE", "AI.LINKS", "AI.STREAMS", "AI.BROWSER", "AI.GLOBALNET", "AI.GAMES"]
     tools = len(tools)
     return tools
 
 
-def extra_tools():
+def extra_tools() -> str:
     etools =  '\n     _> ABDUCTOR                     * Defensive Shield Detector'
     etools += '\n     _> AI.BOTNET                    * Intelligent Attack System'
     etools += '\n     _> AI.BROWSER                   * Private Sandbox Browser'
@@ -73,7 +74,7 @@ def extra_tools():
     return etools
 
 
-def extract_weapons():
+def extract_weapons() -> int:
     weapons = ["FRAGGLE", "TACHYON", "MONLIST", "SMURF", "SNIPER",
                "MEMCACHED", "CHARGEN", "CLDAP", "SSDP", "QOTD", "TFTP", "WSDISCO", "COAP", "MSSQL", "ARMS", "PLEX", "NETBIOS", "RIPV1",
                "SPRAY", "MIDDLEBOX", "DBSTRESS",
@@ -83,7 +84,7 @@ def extract_weapons():
     return weapons
 
 
-def extra_weapons():
+def extra_weapons() -> str:
     eweapons  = '\n     _> FRAGGLE                      * [DDoS] UDP Amplificator'
     eweapons += '\n     _> TACHYON                      * [DDoS] DNS Amplificator'
     eweapons += '\n     _> MONLIST                      * [DDoS] NTP Amplificator'
@@ -123,7 +124,7 @@ def extra_weapons():
     return eweapons
 
 
-def electronic_botnet(zombies, aliens, droids, ucavs, rpcs, dnss, ntps, snmps):
+def electronic_botnet(zombies: int, aliens: int, droids: int, ucavs: int, rpcs: int, dnss: int, ntps: int, snmps: int) -> str:
     ebotnet = '\n     _> ZOMBIES       [ '+ format(int(zombies), '08d')+ ' ]   * HTTP GET (simple)'
     ebotnet += '\n     _> DROIDS        [ '+ format(int(droids), '08d')+ ' ]   * HTTP GET (complex)'
     ebotnet += '\n     _> UCAVs         [ '+ format(int(ucavs), '08d')+ ' ]   * WebAbuse (multiple)'
@@ -135,30 +136,30 @@ def electronic_botnet(zombies, aliens, droids, ucavs, rpcs, dnss, ntps, snmps):
     return ebotnet
 
 
-def extract_d_energy(): # Dark Energy Density = (Fluctuations)*(Baryon)*(Event horizont sphere)/(Age of the Universe)
+def extract_d_energy() -> float: # Dark Energy Density = (Fluctuations)*(Baryon)*(Event horizont sphere)/(Age of the Universe)
     d_density = 0.8288*0.05
     d_sphere = d_density * 4 * math.pi * 16 **2
     d_energy = d_sphere/13.64**2
     return d_energy
 
 
-def extract_y_energy(total_botnet, dorks, sengines, tools, weapons, nodes, globalnet): # Y-Energy = (Momento Entropy)*(Energy of Invariability lost)
+def extract_y_energy(total_botnet: str, dorks: int, sengines: int, tools: int, weapons: int, nodes: int, globalnet: int) -> float: # Y-Energy = (Momento Entropy)*(Energy of Invariability lost)
     y_entropy = int(total_botnet)+int(dorks)+int(sengines)+int(tools)+int(weapons)+int(nodes)+int(globalnet)
     y_energy = y_entropy * 0.49
     return y_energy
 
 
-def extract_x_energy(y_energy, d_energy): # X-Energy = (Y-Energy)*(Dark Energy Density)
+def extract_x_energy(y_energy: float, d_energy: float) -> float: # X-Energy = (Y-Energy)*(Dark Energy Density)
     x_energy = y_energy / d_energy
     return x_energy
 
 
-def formula_x_energy(y_energy): # X-Energy Final Formula
+def formula_x_energy(y_energy: float) -> str: # X-Energy Final Formula
     formula = 'X'+"ₑ"+''+"\N{SUBSCRIPT EIGHT}"' = '+"Ψ"+'/'+"Ω"+''+"ʌ"+' = ('+"Σ"+''+"ₑ"+')/('+"σ"+''+"\N{SUBSCRIPT EIGHT}"+'*'+"Ω"+'b*A'+"ₑ"+''+"ₕ"+'/t'+"\N{SUPERSCRIPT TWO}"+')\n                                   '+ str(y_energy) + '*0.49/0.8288*0.05*4'+"Π"+'16'+"\N{SUPERSCRIPT TWO}"+'/13.64'+"\N{SUPERSCRIPT TWO}"+''
     return formula
 
 
-def build_parser():
+def build_parser() -> argparse.ArgumentParser:
     """Create the UFONet argument parser (CLI definition + botnet counts)."""
     parser = argparse.ArgumentParser(
         prog='./ufonet',
@@ -318,7 +319,7 @@ def build_parser():
     return parser
 
 
-def parse_args(user_args=None):
+def parse_args(user_args: list[str] | None = None) -> argparse.Namespace | bool:
     """Parse argv; print the banner (and return False) when nothing actionable given."""
     parser = build_parser()
     options = parser.parse_args(user_args)

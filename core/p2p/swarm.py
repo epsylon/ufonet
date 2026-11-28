@@ -89,7 +89,7 @@ LEGACY_BLOB_PREFIX = "community_"
 LEGACY_BLOB_SUFFIX = ".txt.gz"
 
 # The 8 attackable categories, in the order core/settings.py lists them.
-CATEGORIES = ("zombies", "aliens", "droids", "ucavs", "rpcs", "dnss", "ntps", "snmps")
+CATEGORIES: tuple[str, ...] = ("zombies", "aliens", "droids", "ucavs", "rpcs", "dnss", "ntps", "snmps")
 
 # File name -> category key. Covers the legacy blackhole blob names, the plain
 # names Settings points at (botnet/dns.txt, botnet/ntp.txt, botnet/snmp.txt) and
@@ -122,7 +122,7 @@ CATEGORY_ALIASES: dict[str, str] = {
 
 # Lines that are never roster entries (a peer's notes, a partial file, an empty
 # placeholder i2psnark leaves behind while a download is still running).
-_COMMENT_PREFIXES = ("#", ";")
+_COMMENT_PREFIXES: tuple[str, ...] = ("#", ";")
 
 __all__ = [
     "SHARED_DIR",
@@ -324,7 +324,7 @@ def scan_shared(shared_dir: str) -> dict[str, list[str]]:
     return merged
 
 
-def merge_into_army(paths: dict, incoming: dict, dry_run: bool = True) -> dict[str, int]:
+def merge_into_army(paths: dict[str, str], incoming: dict[str, list[str]], dry_run: bool = True) -> dict[str, int]:
     """Merge shared rosters into the local botnet files.
 
     *paths* is a ``{category: botnet file}`` mapping (``Settings.BOTNET_FILES``)

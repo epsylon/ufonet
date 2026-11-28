@@ -10,6 +10,8 @@ with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
 
+from __future__ import annotations
+
 ###################################################################
 # Standalone crypto helpers for UFONet
 #   - hmac_sha1(), derive_keys(), decrypt() are a verbatim extraction of the
@@ -24,6 +26,7 @@ BLOCK_SIZE = 16   # [bytes] AES-CFB IV size
 MAC_SIZE = 20     # [bytes] HMAC-SHA1 MAC size
 
 import base64
+import binascii
 import hmac
 from os import urandom
 from hashlib import sha1, sha256
@@ -32,14 +35,14 @@ from Cryptodome.Cipher import AES
 # ---------------------------------------------------------------- #
 # hmac-sha1 helper (same as UFONet.hmac_sha1 / crypter.hmac_sha1)
 # ---------------------------------------------------------------- #
-def hmac_sha1(key, msg):
+def hmac_sha1(key: bytes, msg: bytes) -> bytes:
     return hmac.new(key, msg, sha1).digest()
 
 # ---------------------------------------------------------------- #
 # key derivation: sha256(key || 'cipher') / sha256(key || 'mac')
 # accepts the passphrase as a str, exactly like UFONet.derive_keys
 # ---------------------------------------------------------------- #
-def derive_keys(key):
+def derive_keys(key: str) -> tuple[bytes, bytes]:
     key = key.encode('utf-8')
     h = sha256()
     h.update(key)
@@ -59,7 +62,7 @@ def derive_keys(key):
 #   and truncated to 69 bytes (105 - BLOCK_SIZE - MAC_SIZE) as the tool
 #   always did. The tool returns bytes, this helper returns str.
 # ---------------------------------------------------------------- #
-def encrypt(key, text):
+def encrypt(key: str, text: str) -> str:
     text = text.encode("utf-8")
     if BLOCK_SIZE + len(text) + MAC_SIZE > 105:
         text = text[:105 - BLOCK_SIZE - MAC_SIZE]
@@ -101,11 +104,11 @@ def encrypt(key, text):
 #   than half-decrypted data, so callers can distinguish "not for me"
 #   from valid plaintext.
 # ---------------------------------------------------------------- #
-def decrypt(key, text):
+def decrypt(key: str, text: str) -> str | bytes | None:
     mode = AES.MODE_CFB
     try:
         iv_ciphertext_mac = base64.b64decode(text)
-    except:
+    except (binascii.Error, TypeError, ValueError): # was: bare except | b64decode raises binascii.Error (a ValueError) on bad padding/length and TypeError/ValueError on non bytes/str input
         try:
             padding = len(text) % 4
             if padding == 1:

@@ -51,9 +51,9 @@ I2P_HTTP_PROXY = "http://127.0.0.1:4444"
 I2P_ROUTER_URL = "http://127.0.0.1:7657"
 
 # I2P destinations are resolved by the router's HTTP proxy, never by us.
-I2P_SUFFIXES = (".i2p", ".b32.i2p")
+I2P_SUFFIXES: tuple[str, ...] = (".i2p", ".b32.i2p")
 
-_ADAPTER_KWARGS = {"pool_connections": 8, "pool_maxsize": 8}
+_ADAPTER_KWARGS: dict[str, int] = {"pool_connections": 8, "pool_maxsize": 8}
 
 # A host this module is willing to build a URL or a proxy entry from: DNS
 # names, IPv4 literals and .i2p destinations. IPv6 literals are bracketed by

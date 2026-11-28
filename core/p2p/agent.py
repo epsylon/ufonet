@@ -105,7 +105,7 @@ class ManifestEntry:
 # ---------------------------------------------------------------- #
 # hashing helpers
 # ---------------------------------------------------------------- #
-def hash_file(path):
+def hash_file(path: str) -> str:
     """Return the sha256 hex digest of ``path`` ('' when unreadable).
 
     Never raises: a missing or unreadable file simply has no hash, which
@@ -126,7 +126,7 @@ def hash_file(path):
 # ---------------------------------------------------------------- #
 # manifest building / signing / verification
 # ---------------------------------------------------------------- #
-def build_manifest(payload_dir, base_url: str = "") -> dict:
+def build_manifest(payload_dir: str, base_url: str = "") -> dict:
     """Build a manifest dict from the *top level* files of ``payload_dir``.
 
     Shape::
@@ -205,7 +205,7 @@ def verify_manifest(manifest: dict, key: str, signature: str) -> bool:
 # ---------------------------------------------------------------- #
 # manifest persistence
 # ---------------------------------------------------------------- #
-def write_manifest(manifest, key, dest_dir) -> str:
+def write_manifest(manifest: dict, key: str, dest_dir: str) -> str:
     """Write ``dest_dir/MANIFEST_NAME`` and return its full path.
 
     The file holds ``{'manifest': ..., 'signature': ...}`` as JSON, so
@@ -221,7 +221,7 @@ def write_manifest(manifest, key, dest_dir) -> str:
     return dest
 
 
-def load_manifest(path) -> tuple[dict, str]:
+def load_manifest(path: str) -> tuple[dict, str]:
     """Parse a manifest file into ``(manifest, signature)``.
 
     Any problem (missing file, bad JSON, a body that is not the
@@ -247,7 +247,7 @@ def load_manifest(path) -> tuple[dict, str]:
 # ---------------------------------------------------------------- #
 # local state / planning
 # ---------------------------------------------------------------- #
-def verify_local_payloads(payload_dir, manifest) -> tuple[dict, dict]:
+def verify_local_payloads(payload_dir: str, manifest: dict) -> tuple[dict[str, str], dict[str, str]]:
     """Return ``(local_hashes, missing)`` for the manifest's entries.
 
     ``local_hashes`` maps name -> sha256 hex of the file that exists
@@ -268,7 +268,7 @@ def verify_local_payloads(payload_dir, manifest) -> tuple[dict, dict]:
     return local_hashes, missing
 
 
-def deploy_plan(payload_dir, manifest) -> list[ManifestEntry]:
+def deploy_plan(payload_dir: str, manifest: dict) -> list[ManifestEntry]:
     """Entries that are missing locally or whose local sha256 differs.
 
     Malformed entries are ignored, and the result is sorted by name so a
@@ -289,7 +289,7 @@ def deploy_plan(payload_dir, manifest) -> list[ManifestEntry]:
 # ---------------------------------------------------------------- #
 # redeploy
 # ---------------------------------------------------------------- #
-def redeploy(payload_dir, manifest, key, fetcher=None, signature: str = "") -> dict:
+def redeploy(payload_dir: str, manifest: dict, key: str, fetcher=None, signature: str = "") -> dict:
     """Fetch and install every manifest entry the node is missing.
 
     The manifest signature is verified FIRST: on failure nothing is even
@@ -337,14 +337,14 @@ def redeploy(payload_dir, manifest, key, fetcher=None, signature: str = "") -> d
 # ---------------------------------------------------------------- #
 # internals
 # ---------------------------------------------------------------- #
-def _unsigned(manifest) -> dict:
+def _unsigned(manifest: dict) -> dict:
     """``manifest`` without its ``'signature'`` key (what was signed)."""
     if not isinstance(manifest, dict) or "signature" not in manifest:
         return manifest
     return {k: v for k, v in manifest.items() if k != "signature"}
 
 
-def _entries(manifest) -> list[ManifestEntry]:
+def _entries(manifest: dict) -> list[ManifestEntry]:
     """Manifest entries as dataclasses; malformed ones are skipped."""
     if not isinstance(manifest, dict):
         return []
@@ -370,7 +370,7 @@ def _entries(manifest) -> list[ManifestEntry]:
     return entries
 
 
-def _fetch_bytes(fetcher, url) -> bytes | None:
+def _fetch_bytes(fetcher, url: str) -> bytes | None:
     """Payload bytes from ``fetcher``, or None when there are none.
 
     The default fetcher is core.net.fetch, i.e. an ``(ok, response)``
@@ -390,7 +390,7 @@ def _fetch_bytes(fetcher, url) -> bytes | None:
     return content if content else None
 
 
-def _redeploy_entries(payload_dir, plan, fetcher, result) -> list:
+def _redeploy_entries(payload_dir: str, plan: list[ManifestEntry], fetcher, result: dict) -> list[str]:
     """Fetch/verify/write ``plan``; fill ``result`` and return failures."""
     failed = []
     try:
@@ -421,7 +421,7 @@ def _redeploy_entries(payload_dir, plan, fetcher, result) -> list:
     return failed
 
 
-def _write_atomic(path, content) -> bool:
+def _write_atomic(path: str, content: bytes) -> bool:
     """Write ``content`` to ``path`` via a temp file + rename (or False)."""
     try:
         fd, tmp = tempfile.mkstemp(
