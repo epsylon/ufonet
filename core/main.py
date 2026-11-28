@@ -1966,103 +1966,26 @@ class UFONet(object):
         urllib.request.install_opener(opener)
 
     def check_mothership_chargo(self):
-        f = open(self.zombies_file)
-        self.zombies = f.readlines()
-        self.zombies = [zombie.replace('\n', '') for zombie in self.zombies]
-        self.list_zombies = []
-        for zombie in self.zombies:
-            t = urlparse(zombie)
-            name_zombie = t.netloc
-            if name_zombie == "":
-                name_zombie = zombie
-            self.list_zombies.append(name_zombie)
-        self.num_zombies = str(len(self.zombies))
-        f.close()
-        f = open(self.aliens_file)
-        self.aliens = f.readlines()
-        self.aliens = [alien.replace('\n', '') for alien in self.aliens]
-        self.list_aliens = []
-        for alien in self.aliens:
-            t = urlparse(alien)
-            name_alien = t.netloc
-            if name_alien == "":
-                name_alien = alien
-            self.list_aliens.append(name_alien)
-        self.num_aliens = str(len(self.aliens))
-        f.close()
-        f = open(self.droids_file)
-        self.droids = f.readlines()
-        self.droids = [droid.replace('\n', '') for droid in self.droids]
-        self.list_droids = []
-        for droid in self.droids:
-            t = urlparse(droid)
-            name_droid = t.netloc
-            if name_droid == "":
-                name_droid = droid
-            self.list_droids.append(name_droid)
-        self.num_droids = str(len(self.droids))
-        f.close()
-        f = open(self.ucavs_file)
-        self.ucavs = f.readlines()
-        self.ucavs = [ucav.replace('\n', '') for ucav in self.ucavs]
-        self.list_ucavs = []
-        for ucav in self.ucavs:
-            t = urlparse(ucav)
-            name_ucav = t.netloc
-            if name_ucav == "":
-                name_ucav = ucav
-            self.list_ucavs.append(name_ucav)
-        self.num_ucavs = str(len(self.ucavs))
-        f.close()
-        f = open(self.rpcs_file)
-        self.rpcs = f.readlines()
-        self.rpcs = [rpc.replace('\n', '') for rpc in self.rpcs]
-        self.list_rpcs = []
-        for rpc in self.rpcs:
-            t = urlparse(rpc)
-            name_rpc = t.netloc
-            if name_rpc == "":
-                name_rpc = rpc
-            self.list_rpcs.append(name_rpc)
-        self.num_rpcs = str(len(self.rpcs))
-        f.close()
-        f = open(self.dnss_file)
-        self.dnss = f.readlines()
-        self.dnss = [dns.replace('\n', '') for dns in self.dnss]
-        self.list_dnss = []
-        for dns in self.dnss:
-            t = urlparse(dns)
-            name_dns = t.netloc
-            if name_dns == "":
-                name_dns = dns
-            self.list_dnss.append(name_dns)
-        self.num_dnss = str(len(self.dnss))
-        f.close()
-        f = open(self.ntps_file)
-        self.ntps = f.readlines()
-        self.ntps = [ntp.replace('\n', '') for ntp in self.ntps]
-        self.list_ntps = []
-        for ntp in self.ntps:
-            t = urlparse(ntp)
-            name_ntp = t.netloc
-            if name_ntp == "":
-                name_ntp = ntp
-            self.list_ntps.append(name_ntp)
-        self.num_ntps = str(len(self.ntps))
-        f.close()
-        f = open(self.snmps_file)
-        self.snmps = f.readlines()
-        self.snmps = [snmp.replace('\n', '') for snmp in self.snmps]
-        self.list_snmps = []
-        for snmp in self.snmps:
-            t = urlparse(snmp)
-            name_snmp = t.netloc
-            if name_snmp == "":
-                name_snmp = snmp
-            self.list_snmps.append(name_snmp)
-        self.num_snmps = str(len(self.snmps))
-        f.close()
-        self.total_botnet = str(int(self.num_zombies) + int(self.num_aliens) + int(self.num_droids) + int(self.num_ucavs) + int(self.num_rpcs) + int(self.num_dnss) + int(self.num_ntps) + int(self.num_snmps))
+        # count + name every botnet category [I/O delegated to core.roster; was
+        # 8 identical readlines() blocks -- and it crashed on a missing file]
+        _sources = (
+            ('zombies', 'zombies_file'), ('aliens', 'aliens_file'),
+            ('droids', 'droids_file'), ('ucavs', 'ucavs_file'),
+            ('rpcs', 'rpcs_file'), ('dnss', 'dnss_file'),
+            ('ntps', 'ntps_file'), ('snmps', 'snmps_file'),
+        )
+        _total = 0
+        for _name, _attr in _sources:
+            _entries = _roster.read_entries(getattr(self, _attr))
+            _names = []
+            for _entry in _entries:
+                _netloc = urlparse(_entry).netloc
+                _names.append(_netloc if _netloc != "" else _entry)
+            setattr(self, _name, _entries)
+            setattr(self, 'list_' + _name, _names)
+            setattr(self, 'num_' + _name, str(len(_entries)))
+            _total += len(_entries)
+        self.total_botnet = str(_total)
         return self.total_botnet
 
     def update_flying_stats(self):
