@@ -9,23 +9,23 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import os, sys, re, traceback, random, time, threading, base64, string, math, hmac
+import os, sys, re, traceback, random, time, threading, base64, string, math
 import io, socket, ssl, json, gzip
 import urllib.request, urllib.error, urllib.parse
 
-from hashlib import sha1, sha256
+from dataclasses import fields
 from urllib.parse import urlparse
 try:
-    from Cryptodome.Cipher import AES
+    from .crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, decrypt as _crypto_decrypt
 except ImportError:
     from core._ensure import ensure
-    _m = ensure('Cryptodome.Cipher', 'pycryptodomex')
-    if _m is None:
+    if ensure('Cryptodome.Cipher', 'pycryptodomex') is None:
         print("\n[Error] Something wrong with -crypto- libs... Aborting!\n")
         sys.exit()
-    from Cryptodome.Cipher import AES
+    from .crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, decrypt as _crypto_decrypt
 from uuid import getnode
 from random import randrange, shuffle
+from .settings import Settings
 from .options import UFONetOptions
 from .update import Updater
 from .herd import Herd
@@ -75,55 +75,19 @@ DEBUG = False # use 'True' for detailed traceback
 class UFONet(object):
     def __init__(self):
         self.exit_msg = 'Donate BTC (Bitcoin) to keep UFONet (https://ufonet.03c8.net) strong!' # set msg show at the end [FILO ;-)]
-        self.blackhole = '46.163.118.220' # default download/upload zombies [Blackhole] [Server] / Try [DIY] your own [Mirror]...
-        self.crypto_key = "U-NATi0n!" # default cryptkey
-        self.GIT_REPOSITORY = 'https://code.03c8.net/epsylon/ufonet' # oficial code source [OK! 22/12/2018]
-        self.GIT_REPOSITORY2 = 'https://github.com/epsylon/ufonet' # mirror source [since: 04/06/2018]
-        self.github_zombies = 'https://raw.githubusercontent.com/epsylon/ufonet/master/botnet/' # default [RAW] download/upload zombies [Blackhole] [GitHub] [DIY]
-        self.external_check_service1 = 'https://www.isitdownrightnow.com/check.php?domain='
-        self.check_tor_url = 'https://check.torproject.org/'
-        self.check_ip_service1 = 'https://api.ipify.org'
-        self.check_ip_service2 = 'https://icanhazip.com'
-        self.check_ip_service3 = 'https://ifconfig.me/ip'
-        self.agents_file = 'core/txt/user-agents.txt' # set source path to retrieve user-agents
-        self.motherships_file = 'core/txt/motherships.txt' # set source path to retrieve mothership names
-        self.zombies_file = 'botnet/zombies.txt' # set source path to retrieve [Zombies]
-        self.aliens_file = 'botnet/aliens.txt' # set source path to retrieve [Aliens]
-        self.dnss_file = 'botnet/dns.txt' # set source path to retrieve [DNSs]
-        self.droids_file = 'botnet/droids.txt' # set source path to retrieve [Droids]
-        self.ucavs_file = 'botnet/ucavs.txt' # set source path to retrieve 'ucavs'
-        self.rpcs_file = 'botnet/rpcs.txt' # set source path to retrieve 'rpcs'
-        self.ntps_file = 'botnet/ntp.txt' # set source path to retrieve [NTPs]
-        self.snmps_file = 'botnet/snmp.txt' # set source path to retrieve [SNMPs]
-        self.humans_file = 'botnet/humans.txt' # set source path to retrieve 'humans'
-        self.dorks_file = 'botnet/dorks.txt' # set source path to retrieve [Dorks]
-        self.mothership_stats_file = 'core/json/stats.json' # set source for mothership stats
-        self.timeline_file = 'docs/VERSION' # set source for code releases
-        self.links_file = "data/links.txt" # set source path to retrieve [Blackhole] [Links]
-        self.streams_file = "data/streams.txt" # set source path to retrieve [Blackhole] [Streams]
-        self.globalnet_file = "data/globalnet.txt" # set source path to retrieve [Blackhole] [Globalnet]
-        self.nodes_file = "data/nodes.txt" # set source path to retrieve [Blackhole] [Community] [Nodes]
-        self.news_file = "data/news.txt" # set source path to retrieve [Blackhole] [News]
-        self.tv_file = "data/tv.txt" # set source path to retrieve [Blackhole] [TV]
-        self.missions_file = "data/missions.txt" # set source path to retrieve [Blackhole] [Missions]
-        self.board_file = "data/board.txt" # set source path to retrieve [Blackhole] [Board]
-        self.grid_file = "data/grid.txt" # set source path to retrieve [Blackhole] [Grid]
-        self.wargames_file = "data/wargames.txt" # set source path to retrieve [Blackhole] [Wargames]
-        self.examples_file = "docs/examples.txt" # set source path to retrieve [Examples]
-        self.misc_file = "core/txt/misc.txt" # set source path to retrieve [Miscellania] cites
-        self.referer = '' # black magic
-        self.port = "8080" # default injection port
-        self.mothershipname = "core/txt/shipname.txt"
-        self.default_mothership_name = "l4m3r-lulz/0\n" # default mothership name
-        self.mothership_model_file = 'core/txt/model.txt' # set source for mothership model
-        self.warping_path = '/var/www/ufonet' # set source for warping path
-        self.warping_folder_permissions = 0o644 # set permission for warping folder
-        f = open(self.mothership_model_file) # extract mothership model
-        self.mothership_model = f.readlines()
-        for model in self.mothership_model:
-            model = model.rstrip('\n')
-        self.mothership_model = model
-        f.close()
+        self.settings = Settings() # static config: paths + runtime defaults [was ~50 hardcoded assignments in here]
+        # historical attribute names stay working: every Settings field is exposed
+        # as a same-named attribute on the god object, so nothing downstream changes
+        for _field in fields(Settings):
+            setattr(self, _field.name, getattr(self.settings, _field.name))
+        # extract mothership model [BUGFIX: the old loop left 'model' unbound when
+        # the file was empty (NameError); it also kept only the last line]
+        try:
+            with open(self.mothership_model_file, 'r') as f:
+                _model_lines = f.readlines()
+            self.mothership_model = _model_lines[-1].rstrip('\n') if _model_lines else ''
+        except OSError: # a missing model file is not fatal: the banner prints an empty model
+            self.mothership_model = ''
         self.mothership_baptism() # generating static name/id for your mothership ;-)
         self.head = False
         self.payload = False
@@ -185,7 +149,7 @@ class UFONet(object):
         self.loadcheck_size_min = None
         self.num_is_up = 0 # counter for [UCAVs] 'up' reports
         self.num_is_down = 0 # counter for [UCAVs] 'down' reports
-        self.expire_timing = 30 # default expiring time per round
+        # self.expire_timing now comes from Settings (default 30, --expire overrides)
         self.extra_zombies_lock = False # used to lock threading flow when [ARMY] is required
         self.ac_control = [] # used by 'herd.py' to lock threading flow when [Zombies] are returning
         self.globalnet_msg_sep = "#$#" # globalnet stream separator
@@ -528,52 +492,23 @@ class UFONet(object):
         self.generate_exit_msg() # generate random exit msg
 
     def hmac_sha1(self, key, msg):
-        return hmac.new(key, msg, sha1).digest()
+        return _crypto_hmac_sha1(key, msg) # [extracted to core/crypto.py]
 
     def derive_keys(self, key):
-        key = key.encode('utf-8')
-        h = sha256()
-        h.update(key)
-        h.update('cipher'.encode('utf-8'))
-        cipher_key = h.digest()
-        h = sha256()
-        h.update(key)
-        h.update('mac'.encode('utf-8'))
-        mac_key = h.digest()
-        return (cipher_key, mac_key)
+        return _crypto_derive_keys(key) # [extracted to core/crypto.py]
 
     def decrypt(self, key, text):
-        KEY_SIZE = 32
-        BLOCK_SIZE = 16
-        MAC_SIZE = 20
-        mode = AES.MODE_CFB
-        try:
-            iv_ciphertext_mac = base64.b64decode(text)
-        except:
-            try:
-                padding = len(text) % 4
-                if padding == 1:
-                    return ''
-                elif padding == 2:
-                    text += b'=='
-                elif padding == 3:
-                    text += b'='
-                iv_ciphertext_mac = base64.b64decode(text)
-            except TypeError:
-                return None
-        iv = iv_ciphertext_mac[:BLOCK_SIZE]
-        ciphertext = iv_ciphertext_mac[BLOCK_SIZE:-MAC_SIZE]
-        mac = iv_ciphertext_mac[-MAC_SIZE:]
-        (cipher_key, mac_key) = self.derive_keys(key)
-        expected_mac = self.hmac_sha1(mac_key, iv + ciphertext)
-        if mac != expected_mac:
-            return None
-        aes = AES.new(cipher_key, mode, iv)
-        self.decryptedtext = aes.decrypt(ciphertext)
-        try:
-            self.decryptedtext = self.decryptedtext.decode('utf-8')
-        except:
-            pass
+        # thin wrapper over core.crypto.decrypt: identical scheme, identical
+        # quirks (see the behaviour table in core/crypto.py). The plaintext is
+        # still exposed on self.decryptedtext for the GlobalNet decrypt path.
+        _out = _crypto_decrypt(key, text)
+        if isinstance(_out, str):
+            if _out == '':
+                return '' # malformed-length payload, nothing buffered (as before)
+            self.decryptedtext = _out
+        elif isinstance(_out, bytes):
+            self.decryptedtext = _out # non-utf8 plaintext, as before
+        return None
 
     def run(self, opts=None):
         if opts:
