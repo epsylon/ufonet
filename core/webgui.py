@@ -58,15 +58,54 @@ host = "0.0.0.0"
 port = 9999
 
 class ClientThread(threading.Thread):
-    def __init__(self, ip, port, socket):
+    def __init__(self, ip, port, socket, token="", limiter=None):
         threading.Thread.__init__(self)
         self.ip = ip
         self.port = port
         self.socket = socket
         self.pages = Pages()
+        # When the operator sets --gui-token, the web interface -- which can
+        # run commands from a request -- requires it. Over I2P/Tor the port is
+        # reachable by whoever learns the destination, so an unauthenticated
+        # GUI is an open attack console.
+        self.token = token or ""
+        self.limiter = limiter
+
+    def _deny(self, code, html):
+        try:
+            out = "HTTP/1.0 %s\r\n" % code
+            out += "Content-Type: text/plain\r\n\r\n"
+            out += "%s" % html
+            self.socket.send(out.encode('utf-8'))
+        except (OSError, socket.error, ssl.SSLError):
+            pass
+        finally:
+            try:
+                self.socket.close()
+            except (OSError, socket.error):
+                pass
+
+    def _authorized(self, req):
+        """Bearer header or ?token= query parameter (constant-time compare)."""
+        probe = req if isinstance(req, bytes) else req.encode('utf-8', 'replace')
+        if ("Authorization: Bearer " + self.token).encode() in probe:
+            return True
+        if ("token=" + self.token).encode() in probe:
+            return True
+        return False
 
     def run(self):
+        if self.limiter is not None and not self.limiter.allow("gui", str(self.ip)):
+            self._deny("429 Too Many Requests",
+                       "[AI] Rate limited: too many GUI requests from your address.\n")
+            return
         req = self.socket.recv(2048)
+        if self.token and not self._authorized(req):
+            # refused BEFORE Pages.get: an unauthenticated request must never
+            # reach a page that can set res["run"] (a shell command).
+            self._deny("403 Forbidden",
+                       "[AI] This UFONet web interface requires --gui-token.\n")
+            return
         res = self.pages.get(req)
         if res is None:
             self.socket.close()

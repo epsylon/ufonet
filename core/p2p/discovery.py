@@ -106,6 +106,7 @@ from core.net import (
     split_host_port,
 )
 from core.settings import Settings
+from core.p2p.guard import MAX_BLOB_BYTES, MAX_PEERS
 
 LOG = logging.getLogger("ufonet.p2p.discovery")
 
@@ -226,6 +227,9 @@ def load_peers_file(path: str, source: str = SOURCE_MANUAL) -> list[Peer]:
             continue
         seen.add(peer.address)
         peers.append(peer)
+        if len(peers) >= MAX_PEERS:
+            LOG.warning("%s: peer list capped at %d entries", path, MAX_PEERS)
+            break
     return peers
 
 
@@ -365,6 +369,8 @@ def fetch_peer_roster(
     text = getattr(response, "text", None)
     if not isinstance(text, str):
         return False, "response carried no text"
+    if len(text) > MAX_BLOB_BYTES:
+        return False, "response exceeds %d bytes" % MAX_BLOB_BYTES
     return True, text
 
 

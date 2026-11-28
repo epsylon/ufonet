@@ -65,6 +65,8 @@ from datetime import datetime, timezone
 
 from .. import net
 from ..crypto import derive_keys, hmac_sha1
+from .guard import (MAX_MANIFEST_ENTRIES, MAX_PAYLOAD_BYTES,
+                    safe_shared_name, url_is_allowed)
 
 LOG = logging.getLogger("ufonet.p2p.agent")
 
@@ -76,6 +78,11 @@ PAYLOAD_DIR = "payloads/"
 
 # Manifest format version emitted by build_manifest().
 MANIFEST_VERSION = 1
+
+# Payload URLs are peer-supplied: http(s) on public hosts only, unless the
+# operator explicitly allows private/loopback targets (a LAN mirror).
+ALLOW_PRIVATE_PAYLOAD_URLS = False
+MAX_MANIFEST_ENTRY_LEN = 1024
 
 # Bytes are hashed/verified in chunks so a 100MB tool does not land in RAM twice.
 _CHUNK = 1024 * 64
@@ -366,7 +373,19 @@ def _entries(manifest: dict) -> list[ManifestEntry]:
             continue
         if not entry.name or not entry.sha256:
             continue
+        if safe_shared_name(entry.name) != entry.name:
+            # a payload name must be a bare file name: '../x' or 'a/b' would
+            # write outside the payload dir
+            LOG.warning("Ignoring manifest entry with unsafe name: %r", entry.name)
+            continue
+        if len(entry.url) > MAX_MANIFEST_ENTRY_LEN:
+            LOG.warning("Ignoring manifest entry with oversized url: %r", entry.name)
+            continue
         entries.append(entry)
+        if len(entries) >= MAX_MANIFEST_ENTRIES:
+            LOG.warning("Manifest carries more than %d entries -> refusing the rest",
+                        MAX_MANIFEST_ENTRIES)
+            break
     return entries
 
 
@@ -378,6 +397,10 @@ def _fetch_bytes(fetcher, url: str) -> bytes | None:
     attribute carries the payload; a transport failure, a non-200
     status or an empty body counts as "no bytes".
     """
+    allowed, reason = url_is_allowed(url, allow_private=ALLOW_PRIVATE_PAYLOAD_URLS)
+    if not allowed:
+        LOG.warning("Refusing to fetch payload from %s: %s", url, reason)
+        return None
     outcome = fetcher(url)
     if not isinstance(outcome, tuple) or len(outcome) != 2:
         return None
@@ -387,7 +410,13 @@ def _fetch_bytes(fetcher, url: str) -> bytes | None:
     if getattr(response, "status_code", None) != 200:
         return None
     content = getattr(response, "content", None)
-    return content if content else None
+    if not content or not isinstance(content, (bytes, bytearray)):
+        return None
+    if len(content) > MAX_PAYLOAD_BYTES:
+        LOG.warning("Payload from %s exceeds %d bytes -> refusing",
+                    url, MAX_PAYLOAD_BYTES)
+        return None
+    return bytes(content)
 
 
 def _redeploy_entries(payload_dir: str, plan: list[ManifestEntry], fetcher, result: dict) -> list[str]:

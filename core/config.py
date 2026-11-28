@@ -316,6 +316,7 @@ def build_parser() -> argparse.ArgumentParser:
     group10.add_argument("--manifest", dest="manifest", metavar="FILE", help="Signed payload manifest file (for --deploy-agent)")
     group10.add_argument("--manifest-key", dest="manifest_key", metavar="KEY", help="Shared passphrase for manifest signature verification")
     group10.add_argument("--force-redeploy", action="store_true", dest="force_redeploy", help="Re-fetch every manifest entry, ignoring local hashes")
+    group10.add_argument("--gui-token", dest="guitoken", metavar="TOKEN", help="Require this token to use the web GUI (Bearer header or ?token=); also reads $UFONET_GUI_TOKEN")
     return parser
 
 

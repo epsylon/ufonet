@@ -1846,10 +1846,14 @@ class UFONet(object):
         did), so freshly merged rosters are used by the next run.
         """
         from .p2p import torrent as _torrent, swarm as _swarm
+        from .p2p.guard import SWARM_LIMITER
         from .p2p.discovery import discover_peers, save_peers, PEERS_FILE
         from .p2p.agent import (MANIFEST_NAME, PAYLOAD_DIR, load_manifest,
                                 verify_manifest, redeploy)
 
+        if not SWARM_LIMITER.allow('p2p-pass', self.mothership_id or 'local'):
+            print("[Info] [AI] [P2P] Sharing pass rate-limited (max 30/minute) -> [skipping!]\n")
+            return
         self.banner()
         print("\n[AI] Decentralized sharing pass (I2P + magnet torrents)...\n")
         print('='*22 + '\n')
@@ -1897,8 +1901,13 @@ class UFONet(object):
                 print("[Info] [AI] [P2P] Found "+str(len(_incoming))+" shared roster(s) with "+str(_total)+" new entry(ies)\n")
                 _go = _total > 0
                 if _go and not self.options.forceyes:
-                    _reply = input("[AI] Merge them into the local botnet lists? (Y/n)\n")
-                    _go = not (_reply == "n" or _reply == "N")
+                    try:
+                        _reply = input("[AI] Merge them into the local botnet lists? (Y/n)\n")
+                    except (EOFError, KeyboardInterrupt):  # closed stdin / Ctrl-C
+                        print("[Info] [AI] [P2P] No answer given -> [not merging!]\n")
+                        _go = False
+                    else:
+                        _go = not (_reply == "n" or _reply == "N")
                 if _go:
                     _merged = _swarm.merge_into_army(_paths, _incoming, dry_run=False)
                     for _category, _n in _merged.items():
@@ -4007,9 +4016,19 @@ class UFONet(object):
     def create_web_interface(self):
         # launch webserver+gui
         from .webgui import ClientThread
+        from .p2p.guard import RateLimiter
         import webbrowser
         host = '0.0.0.0'
         port = 9999
+        # protection for operators exposing the GUI over I2P/Tor: a token
+        # gate (the GUI can run commands) + per-client rate limiting, plus a
+        # loud warning when the console is reachable from every interface.
+        options = getattr(self, 'options', None)
+        gui_token = (getattr(options, 'guitoken', '') or os.environ.get('UFONET_GUI_TOKEN') or '')
+        gui_limiter = RateLimiter(limit=60, window=60.0)
+        if not gui_token:
+            print("[Warning] Web GUI starting WITHOUT --gui-token on 0.0.0.0: anyone who can reach this port can drive attacks.")
+            print("[Warning] Set one with: ./ufonet --gui --gui-token \"$(python3 -c 'import secrets;print(secrets.token_urlsafe(24))')\"\n")
         try: 
             webbrowser.open('http://127.0.0.1:9999', new=1)
             tcpsock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -4018,7 +4037,7 @@ class UFONet(object):
             while True:
                 tcpsock.listen(4)
                 (clientsock, (ip, port)) = tcpsock.accept()
-                newthread = ClientThread(ip, port, clientsock)
+                newthread = ClientThread(ip, port, clientsock, token=gui_token, limiter=gui_limiter)
                 newthread.start()
         except (KeyboardInterrupt, SystemExit):
             sys.exit()

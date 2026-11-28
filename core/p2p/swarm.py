@@ -73,6 +73,9 @@ from dataclasses import dataclass
 from typing import Iterable
 
 from core.p2p.torrent import I2PRouter, MagnetResult, parse_magnet_file
+from core.p2p.guard import (MAX_BLOB_BYTES, MAX_ENTRIES_PER_CATEGORY,
+                            MAX_MAGNET_FILE_BYTES, cap_entries,
+                            safe_gunzip_text, safe_shared_name, valid_entry)
 
 LOG = logging.getLogger("ufonet.p2p.swarm")
 
@@ -175,6 +178,9 @@ def _clean_entries(entries: Iterable[str] | None) -> list[str]:
         line = entry.strip()
         if not line or line.startswith(_COMMENT_PREFIXES):
             continue
+        if not valid_entry(line):
+            LOG.debug("Skipping unsanitary roster line (%d chars)", len(line))
+            continue
         if line in seen:
             continue
         seen.add(line)
@@ -183,13 +189,26 @@ def _clean_entries(entries: Iterable[str] | None) -> list[str]:
 
 
 def _read_entries(path: str) -> list[str]:
-    """Read one shared file (plain ``.txt`` or legacy ``community_*.txt.gz``)."""
+    """Read one shared file (plain ``.txt`` or legacy ``community_*.txt.gz``).
+
+    Both branches are byte-capped: a peer's ``community_*.txt.gz`` that
+    expands past ``MAX_BLOB_BYTES`` (decompression bomb) or a plain ``.txt``
+    larger than the same cap is REFUSED with a ValueError carrying the reason,
+    instead of being decompressed into this process's memory.
+    """
     if path.endswith(LEGACY_BLOB_SUFFIX):
-        handle = gzip.open(path, "rt", encoding="utf-8", errors="replace")
-    else:
-        handle = open(path, "r", encoding="utf-8", errors="replace")
-    with handle:
-        return _clean_entries(handle.readlines())
+        text, reason = safe_gunzip_text(path, max_bytes=MAX_BLOB_BYTES)
+        if text is None:
+            raise ValueError(reason or "unusable blob")
+        return _clean_entries(text.splitlines())
+    try:
+        with open(path, "rb") as handle:
+            raw = handle.read(MAX_BLOB_BYTES + 1)
+    except OSError as exc:
+        raise ValueError("unreadable file (%s)" % type(exc).__name__) from exc
+    if len(raw) > MAX_BLOB_BYTES:
+        raise ValueError("file exceeds %d bytes" % MAX_BLOB_BYTES)
+    return _clean_entries(raw.decode("utf-8", "replace").splitlines())
 
 
 def _shared_files(shared_dir: str) -> list[str]:
@@ -206,6 +225,9 @@ def _shared_files(shared_dir: str) -> list[str]:
         return []
     found: list[str] = []
     for name in sorted(names):
+        if safe_shared_name(name) is None:
+            LOG.debug("Skipping unsafe shared name: %r", name)
+            continue
         path = os.path.join(shared_dir, name)
         try:
             if not os.path.isfile(path):
@@ -237,6 +259,11 @@ def _scan_snapshots(shared_dir: str) -> dict[str, list[RosterSnapshot]]:
         except (OSError, EOFError, gzip.BadGzipFile, UnicodeError) as exc:
             # A truncated .gz from an interrupted download lands here.
             LOG.debug("Skipping %s: %s", name, type(exc).__name__)
+            continue
+        except ValueError as exc:
+            # A cap fired: bomb, oversized file, non-gzip junk. Say so out
+            # loud -- the operator chose to trust this folder.
+            LOG.warning("Refusing %s: %s", name, exc)
             continue
         if not entries:
             LOG.debug("Skipping %s: no usable entries", name)
@@ -280,6 +307,10 @@ def publish_snapshot(shared_dir: str, category: str, entries: Iterable[str],
     if not cleaned:
         LOG.warning("Not publishing %s: no usable entries", category)
         return ""
+    cleaned, dropped = cap_entries(cleaned)
+    if dropped:
+        LOG.warning("Publishing %s: %d entries over the %d cap were dropped",
+                    category, dropped, MAX_ENTRIES_PER_CATEGORY)
 
     target_dir = shared_dir or SHARED_DIR
     path = os.path.join(target_dir, LEGACY_BLOB_PREFIX + category + LEGACY_BLOB_SUFFIX)
@@ -319,8 +350,13 @@ def scan_shared(shared_dir: str) -> dict[str, list[str]]:
                     continue
                 seen.add(entry)
                 entries.append(entry)
-        if entries:
-            merged[category] = entries
+        if not entries:
+            continue
+        entries, dropped = cap_entries(entries)
+        if dropped:
+            LOG.warning("%s: %d entries over the %d cap were not merged",
+                        category, dropped, MAX_ENTRIES_PER_CATEGORY)
+        merged[category] = entries
     return merged
 
 
@@ -399,8 +435,16 @@ def sync_magnets(router: I2PRouter | None, magnet_file: str) -> list[MagnetResul
         return results
 
     try:
+        if os.path.getsize(magnet_file) > MAX_MAGNET_FILE_BYTES:
+            LOG.warning("Magnet file %s exceeds %d bytes -> refusing",
+                        magnet_file, MAX_MAGNET_FILE_BYTES)
+            return results
         magnets = parse_magnet_file(magnet_file) or []
         already = router.added() if hasattr(router, "added") else set()
+    except OSError as exc:
+        LOG.debug("Could not read magnets from %s (%s)",
+                  magnet_file, type(exc).__name__)
+        return results
     except Exception as exc:  # a router object should never get us here
         LOG.warning("Could not read magnets from %s (%s)",
                     magnet_file, type(exc).__name__)
