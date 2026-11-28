@@ -690,170 +690,27 @@ class UFONet(object):
                 print(e.strip('\n'))
             return
 
-        # check EUID when running UFOSYN (root required for open 'raw sockets') / GUI will invoke 'sudo' directly
-        if options.ufosyn:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [UFOSYN] (--ufosyn) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args) 
-                except:
-                    pass # keep running, but UFOSYN will fail
+        # check EUID for the raw-socket weapons (root required for open 'raw
+        # sockets'); the GUI invokes 'sudo' directly. [was: one near-identical
+        # block per weapon -- deduplicated into this table]
+        _root_weapons = [
+            ('ufosyn', 'UFOSYN'), ('spray', 'SPRAY'), ('smurf', 'SMURF'),
+            ('fraggle', 'FRAGGLE'), ('xmas', 'XMAS'), ('ufoack', 'UFOACK'),
+            ('uforst', 'UFORST'), ('droper', 'DROPER'), ('overlap', 'OVERLAP'),
+            ('pinger', 'PINGER'), ('ufoudp', 'UFOUDP'), ('nuke', 'NUKE'),
+            ('tachyon', 'TACHYON'), ('monlist', 'MONLIST'), ('sniper', 'SNIPER'),
+        ]
+        for _flag, _label in _root_weapons:
+            if getattr(options, _flag, None):
+                euid = self.checkeuid()
+                if euid != 0:
+                    print("[Info] [AI] [Control] [" + _label + "] (--" + _flag + ") not started as root...\n")
+                    try:
+                        args = ['sudo', sys.executable] + sys.argv + [os.environ]
+                        os.execlpe('sudo', *args)
+                    except Exception: # was: bare except; keep running, but the weapon will fail
+                        pass
 
-        # check EUID when running SPRAY (root required)
-        if options.spray:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [SPRAY] (--spray) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but SPRAY will fail
-
-        # check EUID when running SMURF (root required)
-        if options.smurf:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [SMURF] (--smurf) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but SMURF will fail
-
-        # check EUID when running FRAGGLE (root required)
-        if options.fraggle:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [FRAGGLE] (--fraggle) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but FRAGGLE will fail
-
-        # check EUID when running XMAS (root required)
-        if options.xmas:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [XMAS] (--xmas) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but XMAS will fail
-
-        # check EUID when running UFOACK (root required)
-        if options.ufoack:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [UFOACK] (--ufoack) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but UFOACK will fail
-
-        # check EUID when running UFORST (root required)
-        if options.uforst:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [UFORST] (--uforst) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but UFORST will fail
-
-        # check EUID when running DROPER (root required)
-        if options.droper:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [DROPER] (--droper) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but DROPER will fail
-
-        # check EUID when running OVERLAP (root required)
-        if options.overlap:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [OVERLAP] (--overlap) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but OVERLAP will fail
-
-        # check EUID when running PINGER (root required)
-        if options.pinger:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [PINGER] (--pinger) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but PINGER will fail
-
-        # check EUID when running UFOUDP (root required)
-        if options.ufoudp:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [UFOUDP] (--ufoudp) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but UFOUDP will fail
-
-        # check EUID when running NUKE (root required)
-        if options.nuke:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [NUKE] (--nuke) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but NUKE will fail
-
-        # check EUID when running TACHYON (root required)
-        if options.tachyon:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [TACHYON] (--tachyon) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but TACHYON will fail
-
-        # check EUID when running MONLIST (root required)
-        if options.monlist:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [MONLIST] (--monlist) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but MONLIST will fail
-
-        # check EUID when running SNIPER (root required)
-        if options.sniper:
-            euid = self.checkeuid()
-            if euid != 0:
-                print("[Info] [AI] [Control] [SNIPER] (--sniper) not started as root...\n")
-                try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
-                except:
-                    pass # keep running, but SNIPER will fail
 
         # mod-only target: -m takes precedence over -a, and forces exit after firing (no zombie flow)
         _mod_target = getattr(options, 'mod_target', None)
