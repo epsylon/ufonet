@@ -35,7 +35,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 # md5 of the stdout of `python3 ufonet` with no arguments (the banner).
 # Bumped on purpose only when the banner itself changes.
-BANNER_MD5 = "2f75413a09a37a22453c6b856d9ef1a1"
+# tracks the banner output; updated intentionally when the weapon list changes
+# (the SACKPANIC/GETBULK/RUDY/PIPELINE additions are announced there)
+BANNER_MD5 = "db0ad275cde2f836c8705477b735732d"
 
 # The source of truth for the legacy surface: test/options/test.py. It is read
 # with `ast` (never imported/executed) so that running that suite's module-level

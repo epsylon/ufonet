@@ -136,8 +136,8 @@ check("config.parse_args(['-a','http://x'])", lambda: want(
     isinstance(config.parse_args(["-a", "http://x"]), argparse.Namespace),
     "parse_args did not return a Namespace"))
 check("config.extract_tools()/extract_weapons()", lambda: want(
-    (config.extract_tools(), config.extract_weapons()) == (16, 36),
-    f"({config.extract_tools()}, {config.extract_weapons()}) != (16, 36)"))
+    (config.extract_tools(), config.extract_weapons()) == (16, 40),  # 40 weapons after SACKPANIC/GETBULK/RUDY/PIPELINE
+    f"({config.extract_tools()}, {config.extract_weapons()}) != (16, 40)"))
 
 # [core.crypto] AES-256-CFB + HMAC-SHA1 helpers
 check("crypto.derive_keys() sizes", lambda: want(

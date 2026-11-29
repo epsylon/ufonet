@@ -72,6 +72,10 @@ from core.mods.overlap import OVERLAP
 from core.mods.pinger import PINGER
 from core.mods.ufoudp import UFOUDP
 from core.mods.fraggle import FRAGGLE
+from core.mods.sackpanic import SACKPANIC
+from core.mods.getbulk import GETBULK
+from core.mods.rudy import RUDY
+from core.mods.pipeline import PIPELINE
 
 DEBUG = False # use 'True' for detailed traceback
 
@@ -842,6 +846,8 @@ class UFONet(object):
             ('mssql',     options.mssql,     'MSSQL',     MSSQL),
             ('middlebox', options.middlebox, 'MIDDLEBOX', MIDDLEBOX),
             ('finflood',  options.finflood,  'FINFLOOD',  FINFLOOD),
+            ('sackpanic', options.sackpanic, 'SACKPANIC', SACKPANIC),
+            ('getbulk',   options.getbulk,   'GETBULK',   GETBULK),
             ('arms',      options.arms,      'ARMS',      ARMS),
             ('plex',      options.plex,      'PLEX',      PLEX),
             ('netbios',   options.netbios,   'NETBIOS',   NETBIOS),
@@ -865,6 +871,8 @@ class UFONet(object):
             'arms': 'botnet/arms.txt', 'plex': 'botnet/plex.txt',
             'netbios': 'botnet/netbios.txt', 'ripv1': 'botnet/ripv1.txt',
             'finflood': None,
+            'sackpanic': None,
+            'getbulk': 'botnet/snmp.txt',
         }
         _v2_threads = []
         for _flag, _val, _label, _cls in _v2_raw:
@@ -894,6 +902,8 @@ class UFONet(object):
             ('rapidreset', options.rapidreset, 'RAPIDRESET', RAPIDRESET),
             ('slowread',   options.slowread,   'SLOWREAD',   SLOWREAD),
             ('goldeneye',  options.goldeneye,  'GOLDENEYE',  GOLDENEYE),
+            ('rudy',       options.rudy,       'RUDY',      RUDY),
+            ('pipeline',   options.pipeline,   'PIPELINE',  PIPELINE),
         ]
         for _flag, _val, _label, _cls in _v2_http:
             if _val and _attack_target:

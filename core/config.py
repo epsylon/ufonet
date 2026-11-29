@@ -79,7 +79,8 @@ def extract_weapons() -> int:
                "MEMCACHED", "CHARGEN", "CLDAP", "SSDP", "QOTD", "TFTP", "WSDISCO", "COAP", "MSSQL", "ARMS", "PLEX", "NETBIOS", "RIPV1",
                "SPRAY", "MIDDLEBOX", "DBSTRESS",
                "LOIC", "LORIS", "SLOWREAD", "GOLDENEYE", "RAPIDRESET",
-               "UFOSYN", "XMAS", "NUKE", "UFOACK", "UFORST", "FINFLOOD", "DROPER", "OVERLAP", "PINGER", "UFOUDP"]
+               "UFOSYN", "XMAS", "NUKE", "UFOACK", "UFORST", "FINFLOOD", "DROPER", "OVERLAP", "PINGER", "UFOUDP",
+               "SACKPANIC", "GETBULK", "RUDY", "PIPELINE"]
     weapons = len(weapons)
     return weapons
 
@@ -121,6 +122,10 @@ def extra_weapons() -> str:
     eweapons += '\n     _> OVERLAP                      * [ DoS] IP-OVERLAP Flooder'
     eweapons += '\n     _> PINGER                       * [ DoS] ICMP Flooder'
     eweapons += '\n     _> UFOUDP                       * [ DoS] UDP Flooder'
+    eweapons += '\n     _> SACKPANIC                    * [DDoS] TCP SACK Panic (CVE-2019-11477)'
+    eweapons += '\n     _> GETBULK                      * [DDoS] SNMP GetBulk Amplificator'
+    eweapons += '\n     _> RUDY                         * [ DoS] HTTP Slow POST Body (R.U.D.Y.)'
+    eweapons += '\n     _> PIPELINE                     * [ DoS] HTTP Request Pipelining Flood'
     return eweapons
 
 
@@ -302,6 +307,10 @@ def build_parser() -> argparse.ArgumentParser:
     group8.add_argument("--overlap", dest="overlap", help="[ DoS] 'IP-OVERLAP flood' (ex: --overlap 101)", metavar="N")
     group8.add_argument("--pinger", dest="pinger", help="[ DoS] 'ICMP flood' (ex: --pinger 101)", metavar="N")
     group8.add_argument("--ufoudp", dest="ufoudp", help="[ DoS] 'UDP flood' (ex: --ufoudp 101)", metavar="N")
+    group8.add_argument("--sackpanic", dest="sackpanic", help="[DDoS] 'TCP SACK panic' CVE-2019-11477 (ex: --sackpanic 101)", metavar="N")
+    group8.add_argument("--getbulk", dest="getbulk", help="[DDoS] 'SNMP GetBulk amplification' (ex: --getbulk 101)", metavar="N")
+    group8.add_argument("--rudy", dest="rudy", help="[ DoS] 'HTTP slow POST body' (ex: --rudy 101)", metavar="N")
+    group8.add_argument("--pipeline", dest="pipeline", help="[ DoS] 'HTTP request pipelining flood' (ex: --pipeline 101)", metavar="N")
     group10 = parser.add_argument_group("*Decentralized (p2p)*")
     group10.add_argument("--magnet", dest="magnets", action="append", metavar="FILE", help="Load magnet link(s) file into the swarm sync (one per line; repeatable)")
     group10.add_argument("--p2p-dir", dest="p2p_dir", metavar="DIR", help="Folder where shared rosters land (default: 'shared_bots/')")

@@ -73,6 +73,18 @@ on a direct-connect P2P architecture.
    - UFOUDP: 
      https://en.wikipedia.org/wiki/UDP_flood_attack
 
+   - SACKPANIC: 
+     https://en.wikipedia.org/wiki/Denial-of-service_attack#TCP_SACK_panic_(CVE-2019-11477)
+
+   - GETBULK: 
+     https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol#GetBulk
+
+   - RUDY: 
+     https://en.wikipedia.org/wiki/Slowloris_(computer_security)#RUD.Y
+
+   - PIPELINE: 
+     https://en.wikipedia.org/wiki/HTTP_pipelining
+
    - NUKE: 
      https://en.wikipedia.org/wiki/Sockstress
 
