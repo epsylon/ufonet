@@ -110,3 +110,17 @@ that file, and `setup.py` never installs the wheel over the distro package.
 * No new multi-writer race on the herd stats: `submit`/`_done` keep the
   outstanding counter under the same lock, so the round-completion signal stays
   deterministic across the retire.
+## Found by running the CLI (the suite could not see these)
+
+Every dispatch test passes `--no-aliens/--no-droids/--no-rpcs/--no-ucavs`, so the
+ARMY layers were never exercised and the target URL was only ever a bare host.
+
+| # | Sev | Finding | Where | Status |
+| --- | --- | --- | --- | --- |
+| B17 | high | `send_extra_zombies()` wrapped each roster as `[_real(...)]`, so `send_aliens()`/`send_droids()`/`send_rpcs()`/`send_ucavs()` iterated a list-of-list and died on the first element (`TypeError` on `None`, `AttributeError` on a list). With the layers enabled — the default — all four threads died. | `core/main.py` | fixed |
+| B18 | high | `extra_zombies_lock` was only cleared at the *end* of each `send_*()`, and a declined layer started no thread to clear it, so `injection()` spun in `while extra_zombies_lock` forever. The wait is now bounded by the same `--expire` timing the `[Zombies]` branch uses. | `core/main.py` | fixed |
+| B19 | high | `parse_url_encoding()` percent-encoded the netloc colon and the path separators: `-a http://host:8899/` became `http://host%3A8899/` (unresolvable) and `-a http://host/a/b?x=1` became `http://host%2Fa%2Fb%3Fx%3D1`. Every target with a port or a path was unreachable, which the head-check then reported as "target looks OFFLINE". | `core/main.py` | fixed |
+| B20 | low | the legacy-weapons dispatch used a `_label` leaked from the `_v2_http` loop, so every legacy weapon reported itself as `PIPELINE -> [DONE]`. | `core/main.py` | fixed |
+
+Regression test: `test/army_layers/test.py` (ARMY layers with a placeholder roster,
+a real roster reaching `send_aliens()` as a flat list, and the URL round-trip).
