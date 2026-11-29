@@ -22,10 +22,10 @@ the new weapons in `core/mods/`. This is the design document for the
 | # | Sev | Finding | Where | Status |
 |---|-----|---------|-------|--------|
 | A1 | high | **thread-per-zombie**: every zombie spawns a raw `threading.Thread`; the cap (`threads + 50`) is a *sleep-loop* throttle, not a pool. At 5k zombies that is 5k thread creations, GIL thrash, and a pycurl handle per request. | `core/main.py: connect_zombies` | fixed |
-| A2 | high | **no per-zombie circuit breaking**: a zombie that failed last round is dialled again this round with the same timeout, every round. One dead redirect costs the same as a live one forever. | `core/zombie.py` / `connect_zombies` | open |
-| A3 | medium | **weapons are dispatched blind**: the three dispatch tables (`_v2_raw`, `_v2_http`, `_legacy_extras`) join with a flat 30s deadline, so a slow weapon silently truncates a fast one's rounds; there is no per-weapon progress reporting. | `core/main.py: run()` | open |
-| A4 | medium | **`rounds` is a request count, not a rate**: the engine has no RPS scheduler (only `--delay` between threads), so "101 rounds" bursts and then idles. A rate-limited `--rps` would be the natural control for stress testing. | everywhere | open |
-| A5 | medium | **zombie payload building is inline** in `Zombie.do_connect` (URL concat + cache busters), duplicated per call; it cannot be unit-tested without a live pycurl. | `core/zombie.py` | open |
+| A2 | high | **no per-zombie circuit breaking**: a zombie that failed last round is dialled again this round with the same timeout, every round. One dead redirect costs the same as a live one forever. | `core/zombie.py` / `connect_zombies` | fixed |
+| A3 | medium | **weapons are dispatched blind**: the three dispatch tables (`_v2_raw`, `_v2_http`, `_legacy_extras`) join with a flat 30s deadline, so a slow weapon silently truncates a fast one's rounds; there is no per-weapon progress reporting. | `core/main.py: run()` | fixed |
+| A4 | medium | **`rounds` is a request count, not a rate**: the engine has no RPS scheduler (only `--delay` between threads), so "101 rounds" bursts and then idles. A rate-limited `--rps` would be the natural control for stress testing. | everywhere | fixed |
+| A5 | medium | **zombie payload building is inline** in `Zombie.do_connect` (URL concat + cache busters), duplicated per call; it cannot be unit-tested without a live pycurl. | `core/zombie.py` | partial |
 | A6 | low | **purge/expire semantics** relied on the chained-comparison bug (fixed in 9c70771); `--expire` is still advisory. | `remove_discarded_zombies` | fixed |
 | A7 | low | **`attackme`/NAT** re-`sys.exit`s mid-flow (kept for compat). | `run()` | accepted |
 | A8 | info | **stats** live in RunState + Herd; the GUI has its own third counting (known, documented). | — | accepted |
@@ -65,6 +65,24 @@ spawned one raw `threading.Thread` per zombie and throttled with the
   (`_dial_skipped`) so the herd still accounts for it.
 
 Regression coverage: `test/head_check_pool/test.py`.
+
+### A2–A5 (status)
+
+The "Redesign direction" list above is now mostly landed (`core/engine.py`,
+commit `b4f1352`), verified against `test/engine/test.py` +
+`test/head_check_pool/test.py`:
+
+- **A2 — fixed**: `FailureTracker` (consecutive-failure circuit breaker) backs
+  the `ZombieDialer`; a broken zombie is reported through `on_skip`
+  (`_dial_skipped`) instead of being re-dialled.
+- **A3 — fixed**: `_weapon_thread()` makes each weapon announce its own
+  completion, so a slow weapon no longer truncates a fast one's reporting.
+- **A4 — fixed**: `--rps N` (`core/config.py`) drives a shared `TokenBucket`
+  that paces the army.
+- **A5 — partial**: `build_payload_url()` is extracted and unit-tested in
+  `core/engine.py`, but the live `Zombie.do_connect()` path still builds the
+  payload inline and does not call it yet; finishing A5 means migrating
+  `do_connect()` onto the helper.
 
 ## New weapons (this branch)
 

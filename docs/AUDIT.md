@@ -8,7 +8,10 @@ Latest review: 2026-11-29. Companion documents:
 * `ATTACK_AUDIT.md` — the attack-engine findings (A1…A8) and the redesign log.
 * `docs/README.txt`, `docs/LEEME.txt`, `README.md` — install surface.
 
-## The three remaining items
+## The three audit closeout items (all resolved)
+
+These were the last items carried as "known but not yet closed"; all three are
+now done and backed by the code/tests cited below, so nothing here is pending.
 
 | # | Item | Status |
 | --- | --- | --- |
