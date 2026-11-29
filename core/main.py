@@ -27,6 +27,7 @@ from uuid import getnode
 from random import randrange, shuffle
 from .settings import Settings
 from .state import RunState, field_names as _state_field_names
+from .settings import count_lines as core_settings_count_lines
 from . import roster as _roster
 from .options import UFONetOptions
 from .update import Updater
@@ -234,6 +235,35 @@ class UFONet(object):
             self.exit_msg += " -> "+str(random.choice(m).strip())
         except:
             self.exit_msg += " -> Donate BTC (Bitcoin) to keep #UFONet (https://ufonet.03c8.net) strong!" 
+
+    def _enroll_gui_user(self, options):
+        """Interactive web-GUI user enrollment: password (+ optional TOTP)."""
+        from getpass import getpass
+        from .webguiauth import GuiAuth, new_totp_secret, PBKDF2_ITERATIONS
+        users_file = (getattr(options, 'guiusers', '') or os.environ.get('UFONET_GUI_USERS') or 'core/json/gui_users.json')
+        name = options.guiadduser
+        print("\n[AI] Enrolling web GUI user: " + str(name))
+        print("[AI] Users file: " + users_file + " (created 0600, PBKDF2-HMAC-SHA256 x %d)\n" % PBKDF2_ITERATIONS)
+        try:
+            password = getpass("-> New password: ")
+            again = getpass("-> Repeat password: ")
+        except (EOFError, KeyboardInterrupt):
+            print("\n[Info] [AI] Enrollment aborted.\n")
+            return
+        if not password or password != again:
+            print("\n[Error] [AI] Empty or mismatched password -> [Aborting!]\n")
+            return
+        totp_reply = input("\n-> Enable TOTP two-factor? (y/N)\n").strip().lower()
+        secret = ""
+        if totp_reply == "y" or totp_reply == "yes":
+            secret = new_totp_secret()
+            print("\n[AI] TOTP secret (add it to your authenticator app NOW, it is shown once):")
+            print("    " + secret + "\n")
+        store = GuiAuth(users_file=users_file).users
+        if not store.add_user(name, password, totp_secret=secret):
+            print("\n[Error] [AI] Could not enroll (user limit reached or unwritable file) -> [Aborting!]\n")
+            return
+        print("[Info] [AI] User enrolled. Start the GUI with: ./ufonet --gui --gui-users " + users_file + "\n")
 
     def AI(self):
         try:
@@ -475,6 +505,19 @@ class UFONet(object):
         # start ship engine
         self.start_ship_engine()
 
+        # decentralized sharing pass (opt-in p2p flags): runs BEFORE the attack
+        # dispatch so rosters merged from the swarm feed this very run. The old
+        # placement (end of run()) was unreachable with -a/-m, which os._exit(0).
+        _p2p_requested = bool(getattr(options, 'magnets', None) or getattr(options, 'p2p_sync', False) or getattr(options, 'share_torrent', False) or getattr(options, 'discover_peers', False) or getattr(options, 'deploy_agent', None))
+        if _p2p_requested:
+            try:
+                self._run_p2p_pass(options)
+            except Exception:
+                if DEBUG == True:
+                    traceback.print_exc()
+                print("[Error] [AI] Something wrong on the decentralized sharing pass -> [Exiting!]\n")
+                return
+
         # check proxy options
         proxy = options.proxy
         if options.proxy:
@@ -605,6 +648,11 @@ class UFONet(object):
             print('\n-> Key (share it using SNEAKNET!):', input_key)
             print('\n-> Decryption PoC:', c.decrypt().decode('utf-8'), "\n")
  
+        # enroll a web GUI user (password + optional TOTP) and exit
+        if getattr(options, 'guiadduser', None):
+            self._enroll_gui_user(options)
+            return
+
         # run shownet tool
         if options.shownet:
             hex_mac = self.show_mac_address()
@@ -1823,19 +1871,6 @@ class UFONet(object):
                 return
                 return #sys.exit(2)
 
-        # decentralized sharing pass (opt-in p2p flags; runs after the attack
-        # flow, like the legacy --download-nodes did, so merged rosters are
-        # used by the next run)
-        _p2p_requested = bool(getattr(options, 'magnets', None) or getattr(options, 'p2p_sync', False) or getattr(options, 'share_torrent', False) or getattr(options, 'discover_peers', False) or getattr(options, 'deploy_agent', None))
-        if _p2p_requested:
-            try:
-                self._run_p2p_pass(options)
-            except Exception:
-                if DEBUG == True:
-                    traceback.print_exc()
-                print("[Error] [AI] Something wrong on the decentralized sharing pass -> [Exiting!]\n")
-                return
-
     # decentralized sharing pass: magnets -> shared_bots/ -> merged botnet lists
     def _run_p2p_pass(self, options):
         """Opt-in decentralized sharing: the successor of the old hardcoded-blackhole.
@@ -1854,7 +1889,10 @@ class UFONet(object):
         if not SWARM_LIMITER.allow('p2p-pass', self.mothership_id or 'local'):
             print("[Info] [AI] [P2P] Sharing pass rate-limited (max 30/minute) -> [skipping!]\n")
             return
-        self.banner()
+        _attack_follows = bool(options.target or options.mod_target or options.target_list
+                               or options.search or options.dorks or options.autosearch)
+        if not _attack_follows:
+            self.banner()
         print("\n[AI] Decentralized sharing pass (I2P + magnet torrents)...\n")
         print('='*22 + '\n')
 
@@ -1985,15 +2023,24 @@ class UFONet(object):
         )
         _total = 0
         for _name, _attr in _sources:
-            _entries = _roster.read_entries(getattr(self, _attr))
+            try:
+                _entries = _roster.read_entries(getattr(self, _attr))
+            except OSError as exc:
+                # "cannot read" is not "empty": report and count zero, exactly
+                # like a missing file, instead of killing start_ship_engine()
+                print("[Warning] Cannot read '" + str(getattr(self, _attr)) + "' (" + type(exc).__name__ + ") -> [counting 0]")
+                _entries = []
             _names = []
             for _entry in _entries:
                 _netloc = urlparse(_entry).netloc
                 _names.append(_netloc if _netloc != "" else _entry)
             setattr(self, _name, _entries)
             setattr(self, 'list_' + _name, _names)
-            setattr(self, 'num_' + _name, str(len(_entries)))
-            _total += len(_entries)
+            # num_* counts RAW lines, as the legacy readlines() and the banner
+            # counters (core.settings.count_lines) do -- one number, one meaning
+            _raw = core_settings_count_lines(getattr(self, _attr))
+            setattr(self, 'num_' + _name, str(_raw))
+            _total += _raw
         self.total_botnet = str(_total)
         return self.total_botnet
 
@@ -4025,10 +4072,15 @@ class UFONet(object):
         # loud warning when the console is reachable from every interface.
         options = getattr(self, 'options', None)
         gui_token = (getattr(options, 'guitoken', '') or os.environ.get('UFONET_GUI_TOKEN') or '')
+        gui_users = (getattr(options, 'guiusers', '') or os.environ.get('UFONET_GUI_USERS') or 'core/json/gui_users.json')
         gui_limiter = RateLimiter(limit=60, window=60.0)
-        if not gui_token:
+        from .webguiauth import GuiAuth
+        gui_auth = GuiAuth(users_file=gui_users if os.path.exists(gui_users) else '', token=gui_token)
+        if not gui_token and not gui_auth.password_mode:
             print("[Warning] Web GUI starting WITHOUT --gui-token on 0.0.0.0: anyone who can reach this port can drive attacks.")
             print("[Warning] Set one with: ./ufonet --gui --gui-token \"$(python3 -c 'import secrets;print(secrets.token_urlsafe(24))')\"\n")
+        elif gui_auth.password_mode:
+            print("[Info] Web GUI login enabled for user(s): " + ", ".join(gui_auth.users.names()) + " (captcha + proof-of-work + password" + (" + TOTP" if any(gui_auth.users.has_totp(n) for n in gui_auth.users.names()) else "") + ")")
         try: 
             webbrowser.open('http://127.0.0.1:9999', new=1)
             tcpsock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -4037,7 +4089,7 @@ class UFONet(object):
             while True:
                 tcpsock.listen(4)
                 (clientsock, (ip, port)) = tcpsock.accept()
-                newthread = ClientThread(ip, port, clientsock, token=gui_token, limiter=gui_limiter)
+                newthread = ClientThread(ip, port, clientsock, token=gui_token, limiter=gui_limiter, auth=gui_auth)
                 newthread.start()
         except (KeyboardInterrupt, SystemExit):
             sys.exit()
@@ -4982,7 +5034,6 @@ class UFONet(object):
         ntps = _roster.read_entries(self.ntps_file)
         if not ntps:
             print("[Info] [AI] [Control] Cannot retrieve [NTPs] from: 'botnet/ntp.txt' -> [Discarding!]")
-            pass
             return
         return ntps
 
@@ -5000,7 +5051,6 @@ class UFONet(object):
         dnss = _roster.read_entries(self.dnss_file)
         if not dnss:
             print("[Info] [AI] [Control] Cannot retrieve [DNSs] from: 'botnet/dns.txt' -> [Discarding!]")
-            pass
             return
         return dnss
 
@@ -5018,7 +5068,6 @@ class UFONet(object):
         snmps = _roster.read_entries(self.snmps_file)
         if not snmps:
             print("[Info] [AI] [Control] Cannot retrieve [SNMPs] from: 'botnet/snmp.txt' -> [Discarding!]")
-            pass
             return
         return snmps
 
@@ -5075,13 +5124,15 @@ class UFONet(object):
             for zombie in self.doll.real_zombies: # add only alien verified zombies
                 for x in zombie:
                     _flat.append(str(x))
-            _roster.write_entries(self.zombies_file, _flat)
+            if _roster.write_entries(self.zombies_file, _flat) < 0:
+                print("[Error] [AI] [Zombies] Could not re-write: '" + self.zombies_file + "' -> [Aborting!]\n")
         if options.test or options.testall: # re-write list only with zombies ready
             if not options.test:
                 options.test = self.zombies_file
-            _roster.write_entries(options.test, zombies_ready)
+            if _roster.write_entries(options.test, zombies_ready) < 0:
+                print("[Error] [AI] [Zombies] Could not re-write: '" + str(options.test) + "' -> [Aborting!]\n")
         if options.search or options.dorks or options.autosearch or options.download or options.download_nodes: # append only new zombies to list (dorking supported)
-            _new_n, _new = _roster.merge_category_file(self.zombies_file, zombies_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.zombies_file, zombies_ready)
             if _new_n > 0:
                 if options.download or options.download_nodes:
                     self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
@@ -5092,49 +5143,53 @@ class UFONet(object):
         # update aliens on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new aliens to list
-            _new_n, _new = _roster.merge_category_file(self.aliens_file, aliens_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.aliens_file, aliens_ready)
             self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_droids(self, droids_ready):
         # update droids on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new droids to list
-            _new_n, _new = _roster.merge_category_file(self.droids_file, droids_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.droids_file, droids_ready)
             self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_ucavs(self, ucavs_ready):
         # update ucavs on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new ucavs to list
-            _new_n, _new = _roster.merge_category_file(self.ucavs_file, ucavs_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.ucavs_file, ucavs_ready)
             self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_rpcs(self, rpcs_ready):
-        # update rpcs on file [I/O delegated to core.roster; append = merge, no dupes]
+        # update rpcs on file [I/O delegated to core.roster; 2 legacy modes kept]
         options = self.options
+        if options.testrpc or options.testall: # re-write list only with rpcs verified by pingback [restored: was silently dropped]
+            _n = _roster.write_entries(self.rpcs_file, rpcs_ready)
+            if _n < 0:
+                print("[Error] [AI] [X-RPCs] Could not re-write: '" + self.rpcs_file + "' -> [Aborting!]\n")
         if options.download or options.download_nodes: # append only new rpcs to list
-            _new_n, _new = _roster.merge_category_file(self.rpcs_file, rpcs_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.rpcs_file, rpcs_ready)
             self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_dnss(self, dnss_ready):
         # update dnss on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new dnss to list
-            _new_n, _new = _roster.merge_category_file(self.dnss_file, dnss_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.dnss_file, dnss_ready)
             self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_ntps(self, ntps_ready):
         # update ntps on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new ntps to list
-            _new_n, _new = _roster.merge_category_file(self.ntps_file, ntps_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.ntps_file, ntps_ready)
             self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def update_snmps(self, snmps_ready):
         # update snmps on file [I/O delegated to core.roster; append = merge, no dupes]
         options = self.options
         if options.download or options.download_nodes: # append only new snmps to list
-            _new_n, _new = _roster.merge_category_file(self.snmps_file, snmps_ready, dry_run=False)
+            _new_n, _new = _roster.append_entries(self.snmps_file, snmps_ready)
             self.trans_zombies = self.trans_zombies + _new_n # update trans stats only with new zombies (blackhole)
 
     def search_rpc(self, rpc_host):

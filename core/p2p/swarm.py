@@ -380,7 +380,7 @@ def merge_into_army(paths: dict[str, str], incoming: dict[str, list[str]], dry_r
     # newer sibling being written in parallel, and a late import here keeps
     # core.p2p.swarm importable (for scan/publish) even if roster is not there
     # yet, with no import cycle in either direction.
-    from core.roster import merge_entries, read_entries, write_entries
+    from core.roster import append_entries, read_entries
 
     counts: dict[str, int] = {}
     for category, entries in (incoming or {}).items():
@@ -389,28 +389,30 @@ def merge_into_army(paths: dict[str, str], incoming: dict[str, list[str]], dry_r
             continue
         try:
             existing = read_entries(target) if os.path.exists(target) else []
-            merged = merge_entries(existing, entries)
-        except (OSError, UnicodeError, TypeError, ValueError) as exc:
-            LOG.warning("Could not merge %s into %s (%s)",
-                        category, target, type(exc).__name__)
+        except OSError as exc:
+            # "cannot read" is not "empty": refuse rather than rewrite what
+            # the file may hold (see core.roster.read_entries)
+            LOG.warning("Refusing to merge into unreadable %s (%s)", target, exc)
             continue
 
         known = set(existing)
-        new = [entry for entry in merged if entry not in known]
+        new = [entry for entry in entries
+               if isinstance(entry, str) and entry.strip() not in known]
         counts[category] = len(new)
         LOG.debug("merge_into_army(%s): %d existing + %d incoming -> %d new",
                   category, len(existing), len(entries), len(new))
 
-        if dry_run:
-            continue
-        try:
-            write_entries(target, merged)
+        if dry_run or not new:
+            continue  # 0 new is a valid report ("already up to date")
+        # append mode: the operator's comments, blank lines and duplicates in
+        # botnet/*.txt survive a peer merge, exactly like the legacy blackhole
+        written, _ = append_entries(target, new)
+        if written:
             LOG.info("Merged %s: %d new entries appended to %s",
-                     category, len(new), target)
-        except (OSError, UnicodeError, TypeError, ValueError) as exc:
-            LOG.warning("Could not write %s to %s (%s)",
-                        category, target, type(exc).__name__)
-            counts.pop(category, None)
+                     category, written, target)
+        else:
+            LOG.warning("Could not write %s to %s", category, target)
+            counts.pop(category, None)  # a failed write is not "0 new"
     return counts
 
 

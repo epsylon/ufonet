@@ -22,7 +22,7 @@ LOG = logging.getLogger('ufonet.roster')
 
 __all__ = [
     "read_entries", "is_placeholder", "load_category", "load_all",
-    "merge_entries", "write_entries", "merge_category_file",
+    "merge_entries", "write_entries", "merge_category_file", "append_entries",
 ]
 
 def read_entries(path: str) -> list[str]:
@@ -109,7 +109,7 @@ def write_entries(path: str, entries: Iterable[str]) -> int:
     try:
         with open(tmp, 'w', encoding='utf-8') as f:
             for entry in entries:
-                f.write(entry + '\n')
+                f.write(entry + os.linesep)
                 count += 1
         os.replace(tmp, path)
     except OSError as e:
@@ -120,6 +120,35 @@ def write_entries(path: str, entries: Iterable[str]) -> int:
             pass
         return -1
     return count
+
+def append_entries(path: str, incoming: Iterable[str]) -> tuple[int, list[str]]:
+    """Append only the entries the file does not have yet; return (num_new, new).
+
+    The legacy merge semantic: open(path, 'a') and append the unknown entries,
+    leaving every other byte (comments, blank lines, the operator's duplicates)
+    untouched. Use this for the download/dork/p2p merge paths; write_entries
+    stays for the two intentional whole-file rewrite modes (--attack-me,
+    -t/--test-all). Returns (0, []) when the file cannot be read or appended.
+    """
+    try:
+        existing = read_entries(path)
+    except OSError as exc:
+        LOG.warning("roster: refusing to append to unreadable %s (%s)", path, exc)
+        return 0, []
+    known = set(existing)
+    new = [e for e in incoming if isinstance(e, str) and e.strip()
+           and e.strip() not in known and not e.strip().startswith('#')]
+    if not new:
+        return 0, []
+    try:
+        with open(path, 'a', encoding='utf-8') as f:
+            for entry in new:
+                f.write(entry.strip() + os.linesep)
+    except OSError as exc:
+        LOG.warning("roster: cannot append to %s (%s)", path, exc)
+        return 0, []
+    return len(new), new
+
 
 def merge_category_file(path: str, incoming: Iterable[str], dry_run: bool = True) -> tuple[int, list[str]]:
     """Merge incoming entries into a bot list file.

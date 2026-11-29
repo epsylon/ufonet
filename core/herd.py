@@ -182,7 +182,7 @@ class Herd(object):
             print("="*80)
             print("Worst zombie: ", out['max_failz'], " with ", out['max_fails'], " fails")
         print("="*80)
-        print("Total invocations:", self.total_connections,"| Zombies:", str(self.ufonet.total_zombie),"| Hits:", self.total_hits,"| Fails:", self.total_fails)
+        print("Total invocations:", self.total_connections,"| Zombies:", str(getattr(self.ufonet, 'total_zombie', 0)),"| Hits:", self.total_hits,"| Fails:", self.total_fails)
         print("Total time:", out['total_time'], "| Avg time:", out['avg_time'])
         print("Total size:", out['total_size'],"| Avg size:", out['avg_size'])
         print("-"*21)
