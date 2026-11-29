@@ -2,7 +2,7 @@
 """crypto: derive_keys / hmac_sha1 / encrypt / decrypt.
 
 Everything below is checked against inline reference implementations written
-here (stdlib hmac/hashlib + Cryptodome), never against core.crypto itself:
+here (stdlib hmac/hashlib + Crypto), never against core.crypto itself:
 
   * ref_derive_keys()  : sha256(key||'cipher') / sha256(key||'mac')
   * ref_hmac_sha1()    : hmac.new(key, msg, sha1).digest()
@@ -36,7 +36,7 @@ Run from the ufonet root:  PYTHONPATH=. python3 test/crypto/test.py
 """
 import sys, base64, hmac, binascii
 from hashlib import sha1, sha256
-from Cryptodome.Cipher import AES
+from Crypto.Cipher import AES
 from core.crypto import KEY_SIZE, BLOCK_SIZE, MAC_SIZE, decrypt, encrypt, derive_keys, hmac_sha1
 
 PASSPHRASE = "U-NATi0n!"

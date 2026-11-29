@@ -18,7 +18,7 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 
 import base64
 from os import urandom
-from Cryptodome.Cipher import AES
+from Crypto.Cipher import AES
 
 try:
     from ..crypto import KEY_SIZE, BLOCK_SIZE, MAC_SIZE

@@ -11,7 +11,14 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
 import sys, subprocess, importlib
 
-PIP_FLAGS = ["--no-warn-script-location", "--root-user-action=ignore", "--break-system-packages"]
+PIP_FLAGS = ["--no-warn-script-location", "--root-user-action=ignore"]
+
+# F13: a missing library must NOT silently pip-install over the operator's
+# distro packages. The old default-on behavior meant a typo'd flag, a broken
+# proxy or attacker-controlled DNS could run an unverified install; opt in with
+# UFONET_ALLOW_AUTOINSTALL=1 when you know what you are doing.
+import os
+AUTOINSTALL_ENV = "UFONET_ALLOW_AUTOINSTALL"
 
 def pip_install(pip_name):
     print("[Info] [AI] [AUTO-INSTALL] Trying to install missing lib: '" + pip_name + "' ... -> [WAIT!]")
@@ -35,8 +42,14 @@ def ensure(module_name, pip_name=None):
     try:
         return importlib.import_module(module_name)
     except ImportError:
+        if os.environ.get(AUTOINSTALL_ENV) != "1":
+            print("[Error] [AI] Missing lib: '" + module_name + "'.")
+            print("[Error] [AI] Install it yourself (no unattended pip install by default):")
+            print("  python3 -m pip install " + pkg)
+            print("  (or set " + AUTOINSTALL_ENV + "=1 to let UFONet install it unattended)")
+            return None
         if not pip_install(pkg):
-            print("[Error] [AI] You can install it manually with: python3 -m pip install " + pkg + " --break-system-packages")
+            print("[Error] [AI] You can install it manually with: python3 -m pip install " + pkg)
             return None
         for cached in list(sys.modules):
             if cached == module_name or cached.startswith(module_name + "."):
@@ -45,5 +58,5 @@ def ensure(module_name, pip_name=None):
             return importlib.import_module(module_name)
         except ImportError as e:
             print("[Error] [AI] Library still missing after install attempt: '" + module_name + "': " + str(e))
-            print("[Error] [AI] You can install it manually with: python3 -m pip install " + pkg + " --break-system-packages")
+            print("[Error] [AI] You can install it manually with: python3 -m pip install " + pkg)
             return None

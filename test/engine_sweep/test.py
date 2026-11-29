@@ -19,7 +19,7 @@ import os
 import sys
 from hashlib import sha1, sha256
 
-from Cryptodome.Cipher import AES
+from Crypto.Cipher import AES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)

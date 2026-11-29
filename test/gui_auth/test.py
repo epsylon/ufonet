@@ -113,6 +113,87 @@ finally:
     except OSError:
         pass
 
+# --- 7) end-to-end password login: captcha + PoW + password -------------------
+import hashlib, json as _json, re as _re, tempfile
+from core.webguiauth import PasswordStore
+
+with tempfile.TemporaryDirectory() as _tmp:
+    _users = os.path.join(_tmp, "gui_users.json")
+    _store = PasswordStore(_users)
+    if not _store.add_user("op", "e2e-password-123"):
+        err.append("could not enroll the e2e user")
+
+    proc = subprocess.Popen(
+        [sys.executable, "ufonet", "--gui", "--gui-users", _users],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        preexec_fn=os.setsid,
+    )
+    def http_get(path, timeout=10, extra_headers=""):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        try:
+            s.connect(("127.0.0.1", 9999))
+            s.sendall(("GET " + path + " HTTP/1.0\r\n" + extra_headers + "\r\n").encode())
+            chunks = []
+            while True:
+                data = s.recv(65536)
+                if not data:
+                    break
+                chunks.append(data)
+            return b"".join(chunks).decode("utf-8", "replace")
+        finally:
+            s.close()
+    try:
+        ready = False
+        for _ in range(40):
+            try:
+                http_get("/")
+                ready = True
+                break
+            except OSError:
+                time.sleep(0.25)
+        if not ready:
+            err.append("GUI server did not come up with a users file")
+        else:
+            login_page = http_get("/")
+            if "login" not in login_page.lower() or "SHA256_HEX" not in login_page:
+                err.append("password-mode GUI did not serve the login page")
+            m_ch = _re.search(r'name="challenge" value="([0-9a-f]+)"', login_page)
+            m_pow = _re.search(r'name="pow" value="([0-9a-f]+)"', login_page)
+            m_exp = _re.search(r'var EXPECT = "([0-9a-f]+)";', login_page)
+            if not (m_ch and m_pow and m_exp):
+                err.append("login page missing the captcha/PoW fields")
+            else:
+                nonce = 0
+                while True:
+                    d = hashlib.sha256(("%s:%s" % (m_pow.group(1), nonce)).encode()).digest()
+                    lead = 0
+                    for byte in d:
+                        if byte == 0:
+                            lead += 8
+                            continue
+                        lead += 8 - byte.bit_length()
+                        break
+                    if lead >= 16:
+                        break
+                    nonce += 1
+                from urllib.parse import quote
+                q = ("challenge=%s&captcha=%s&pow=%s&pow_nonce=%d&user=op&pass=%s&totp=" %
+                     (m_ch.group(1), m_exp.group(1), m_pow.group(1), nonce, quote("e2e-password-123")))
+                signed_in = http_get("/?" + q)
+                if "Set-Cookie" not in signed_in:
+                    err.append("a complete login did not mint a session cookie")
+                else:
+                    cookie = signed_in.split("ufo_session=", 1)[1].split(";", 1)[0]
+                    page = http_get("/", extra_headers="Cookie: ufo_session=" + cookie)
+                    if "200" not in page.split("\r\n", 1)[0]:
+                        err.append("a session-cookie request did not reach the GUI page")
+    finally:
+        try:
+            os.killpg(os.getpgid(proc.pid), 15)
+        except OSError:
+            pass
+
 print("gui_auth checks: %s" % ("OK" if not err else "FAILED"))
 for e in err:
     print("FAIL:", e)

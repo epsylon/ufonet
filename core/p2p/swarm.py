@@ -74,8 +74,9 @@ from typing import Iterable
 
 from core.p2p.torrent import I2PRouter, MagnetResult, parse_magnet_file
 from core.p2p.guard import (MAX_BLOB_BYTES, MAX_ENTRIES_PER_CATEGORY,
-                            MAX_MAGNET_FILE_BYTES, cap_entries,
-                            safe_gunzip_text, safe_shared_name, valid_entry)
+                            MAX_MAGNET_FILE_BYTES, MAX_MAGNETS_PER_PASS,
+                            cap_entries, safe_gunzip_text, safe_shared_name,
+                            valid_entry)
 
 LOG = logging.getLogger("ufonet.p2p.swarm")
 
@@ -188,19 +189,27 @@ def _clean_entries(entries: Iterable[str] | None) -> list[str]:
     return cleaned
 
 
-def _read_entries(path: str) -> list[str]:
+def _read_entries(path: str, limit: int = MAX_ENTRIES_PER_CATEGORY) -> list[str]:
     """Read one shared file (plain ``.txt`` or legacy ``community_*.txt.gz``).
 
-    Both branches are byte-capped: a peer's ``community_*.txt.gz`` that
-    expands past ``MAX_BLOB_BYTES`` (decompression bomb) or a plain ``.txt``
-    larger than the same cap is REFUSED with a ValueError carrying the reason,
-    instead of being decompressed into this process's memory.
+    Both branches are byte-capped AND entry-capped WHILE READING: a peer's
+    ``community_*.txt.gz`` that expands past ``MAX_BLOB_BYTES`` (decompression
+    bomb) or a plain ``.txt`` over that cap is REFUSED with a ValueError, and
+    reading stops at *limit* entries -- otherwise 8 files of 8-byte lines
+    materialise half a gigabyte before the category cap ever runs.
     """
     if path.endswith(LEGACY_BLOB_SUFFIX):
         text, reason = safe_gunzip_text(path, max_bytes=MAX_BLOB_BYTES)
         if text is None:
             raise ValueError(reason or "unusable blob")
-        return _clean_entries(text.splitlines())
+        out: list[str] = []
+        for line in text.splitlines():
+            out.append(line)
+            if len(out) >= limit:
+                LOG.warning("%s: stopped reading at the %d-entry cap",
+                            path, limit)
+                break
+        return _clean_entries(out)
     try:
         with open(path, "rb") as handle:
             raw = handle.read(MAX_BLOB_BYTES + 1)
@@ -208,7 +217,10 @@ def _read_entries(path: str) -> list[str]:
         raise ValueError("unreadable file (%s)" % type(exc).__name__) from exc
     if len(raw) > MAX_BLOB_BYTES:
         raise ValueError("file exceeds %d bytes" % MAX_BLOB_BYTES)
-    return _clean_entries(raw.decode("utf-8", "replace").splitlines())
+    lines = raw.decode("utf-8", "replace").splitlines(limit)
+    if len(lines) >= limit:
+        LOG.warning("%s: stopped reading at the %d-entry cap", path, limit)
+    return _clean_entries(lines)
 
 
 def _shared_files(shared_dir: str) -> list[str]:
@@ -230,6 +242,11 @@ def _shared_files(shared_dir: str) -> list[str]:
             continue
         path = os.path.join(shared_dir, name)
         try:
+            if os.path.islink(path):
+                # a symlinked roster (or a link to /etc/passwd) is peer input
+                # we did not ask for: never read it, never re-seed it
+                LOG.warning("Skipping symlinked shared file: %s", name)
+                continue
             if not os.path.isfile(path):
                 continue
         except OSError:  # unreadable entry / broken symlink
@@ -248,6 +265,7 @@ def _scan_snapshots(shared_dir: str) -> dict[str, list[RosterSnapshot]]:
     normal case, not an error.
     """
     snapshots: dict[str, list[RosterSnapshot]] = {}
+    budget: dict[str, int] = {}
     for name in _shared_files(shared_dir):
         category = CATEGORY_ALIASES.get(name)
         if category is None:
@@ -255,7 +273,9 @@ def _scan_snapshots(shared_dir: str) -> dict[str, list[RosterSnapshot]]:
             continue
         path = os.path.join(shared_dir, name)
         try:
-            entries = tuple(_read_entries(path))
+            left = budget.get(category, MAX_ENTRIES_PER_CATEGORY)
+            entries = tuple(_read_entries(path, limit=left))
+            budget[category] = max(0, left - len(entries))
         except (OSError, EOFError, gzip.BadGzipFile, UnicodeError) as exc:
             # A truncated .gz from an interrupted download lands here.
             LOG.debug("Skipping %s: %s", name, type(exc).__name__)
@@ -452,13 +472,20 @@ def sync_magnets(router: I2PRouter | None, magnet_file: str) -> list[MagnetResul
                     magnet_file, type(exc).__name__)
         return results
 
+    added = 0
     for magnet in magnets:
         if not magnet or magnet in already:
             continue
+        if added >= MAX_MAGNETS_PER_PASS:
+            LOG.warning("Magnet pass stopped at the %d-add budget (%d links in %s)",
+                        MAX_MAGNETS_PER_PASS, len(magnets), magnet_file)
+            break
         result = router.add_magnet(magnet)
         if result is None:
             continue
         results.append(result)
+        if getattr(result, "ok", False):
+            added += 1
     if not results:
         LOG.debug("sync_magnets: no new magnets in %s", magnet_file)
     return results

@@ -30,7 +30,7 @@ import binascii
 import hmac
 from os import urandom
 from hashlib import sha1, sha256
-from Cryptodome.Cipher import AES
+from Crypto.Cipher import AES
 
 # ---------------------------------------------------------------- #
 # hmac-sha1 helper (same as UFONet.hmac_sha1 / crypter.hmac_sha1)

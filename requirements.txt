@@ -1,0 +1,42 @@
+# UFONet dependencies -- hash-pinned single source of truth.
+#
+# install with:  pip install --require-hashes --only-binary=:all: -r requirements.txt
+# (in a venv; never over the distro's python3-* security packages)
+#
+# Bump history (see docs/P2P.md "Supply chain"):
+#   certifi 2026.7.22 -> 2026.11.20 : in-tree trust of a CA whose intermediates
+#                                   had leaked keys (PYSEC-2026-4320)
+#   scapy 2.7.1 -> 2.8.0           : 5 High advisories incl. an OOB read in the
+#                                   libpcap receive path and SMB/TLS file R/W
+#   dnspython 2.8.0 -> 2.9.2       : CVE-2026-114605 (CPU burn), CVE-2026-128089 (OOM)
+#   pycryptodomex -> pycryptodome  : pycryptodomex is security-patches-only since
+#                                   4.0.0; the maintained distribution ships the
+#                                   `Crypto` namespace
+#
+# pycurl is intentionally NOT pinned here: it must come from the distro package
+# (python3-pycurl) so it keeps the apt-patched OpenSSL/libcurl stack. The
+# manylinux wheel vendors its own libssl/libcurl and shadows it.
+
+certifi==2026.11.20 \
+    --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
+scapy==2.8.0 \
+    --hash=sha256:abf855145ee829a42b2eb28983cd6a0a52b12a31d3f861cb7be36791195ed9aa
+dnspython==2.9.2 \
+    --hash=sha256:af15f7d385a6ae2fb35a796fde2138004c8c42c7389090e2addc83e3b3340fd8
+pycryptodome==4.6.0 \
+    --hash=sha256:b82b105408dc80872fb5dd2003867e2e3e641d5a014bc655ba27d28fc5adef1b
+requests==2.34.2 \
+    --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0
+urllib3==2.8.0 \
+    --hash=sha256:0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3
+whois==1.20240129.2 \
+    --hash=sha256:1a7924e8ac1c534c326e5f1f3bd7975197d1a84dc968a9ce972b437cee494ba7
+# ddgs and its (previously undeclared) transitive dependencies
+ddgs==9.16.1 \
+    --hash=sha256:9ac0b3c19d865a9bfbf7bc7cc8090bd43d1e7adfb083a017bbece360a22e21b6
+click==8.5.1 \
+    --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37
+primp==2.0.1 \
+    --hash=sha256:9a7be373adfded677a9092ae2743873d5c8a9573148d617a189d26715f7d8ea5
+lxml==6.2.0 \
+    --hash=sha256:17ffb9bbb278dee3804723ef4e65ab44d25ef9d357dc006218a8f015eb9b07a8

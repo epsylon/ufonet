@@ -275,19 +275,18 @@ def verify_local_payloads(payload_dir: str, manifest: dict) -> tuple[dict[str, s
     return local_hashes, missing
 
 
-def deploy_plan(payload_dir: str, manifest: dict) -> list[ManifestEntry]:
+def deploy_plan(payload_dir: str, manifest: dict, force: bool = False) -> list[ManifestEntry]:
     """Entries that are missing locally or whose local sha256 differs.
 
+    With ``force=True`` every entry is planned (``--force-redeploy``): the
+    local hashes are ignored, for recovering a poisoned local payload set.
     Malformed entries are ignored, and the result is sorted by name so a
     redeploy is deterministic.
     """
     plan = []
     for entry in _entries(manifest):
         path = os.path.join(payload_dir, entry.name)
-        if not os.path.isfile(path):
-            plan.append(entry)
-            continue
-        if hash_file(path) != entry.sha256:
+        if force or not os.path.isfile(path) or hash_file(path) != entry.sha256:
             plan.append(entry)
     plan.sort(key=lambda entry: entry.name)
     return plan
@@ -296,7 +295,7 @@ def deploy_plan(payload_dir: str, manifest: dict) -> list[ManifestEntry]:
 # ---------------------------------------------------------------- #
 # redeploy
 # ---------------------------------------------------------------- #
-def redeploy(payload_dir: str, manifest: dict, key: str, fetcher=None, signature: str = "") -> dict:
+def redeploy(payload_dir: str, manifest: dict, key: str, fetcher=None, signature: str = "", force: bool = False) -> dict:
     """Fetch and install every manifest entry the node is missing.
 
     The manifest signature is verified FIRST: on failure nothing is even
@@ -332,7 +331,7 @@ def redeploy(payload_dir: str, manifest: dict, key: str, fetcher=None, signature
                 "verified": 0,
             }
         result["failed"] = _redeploy_entries(
-            payload_dir, deploy_plan(payload_dir, manifest), fetcher, result
+            payload_dir, deploy_plan(payload_dir, manifest, force=force), fetcher, result
         )
     except Exception as exc:  # a redeploy must never take the caller down
         LOG.debug("Redeploy aborted: %s: %s", type(exc).__name__, exc)
