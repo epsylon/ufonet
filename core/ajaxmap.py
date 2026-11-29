@@ -27,6 +27,64 @@ except ImportError:
 class AjaxMap(object):
     def __init__(self):
         self.geo_db_mirror1 = 'https://turina.space/bordercheck/maps.tar.gz'  # Turina Server
+        # sha256 of the map archive (R7: pinned so a compromised mirror cannot
+        # swap the payload; update deliberately together with the mirror)
+        self.geo_db_mirror1_sha256 = 'e6f295ee4eb5785c2a5b5a586214d00de62ae980d59bcaf3273fa1e286b64dc9'  # verified against the mirror 2026-11-29
+
+    def _verify_map_archive(self, path):
+        """sha256 of the downloaded map archive, or False when it cannot be read."""
+        import hashlib
+        try:
+            digest = hashlib.sha256()
+            with open(path, 'rb') as handle:
+                for chunk in iter(lambda: handle.read(65536), b''):
+                    digest.update(chunk)
+        except OSError as exc:
+            print("[Error] [AI] Cannot read the map archive (%s)\n" % type(exc).__name__)
+            return False
+        actual = digest.hexdigest()
+        if actual != self.geo_db_mirror1_sha256:
+            print("[Error] [AI] Map archive digest mismatch\n")
+            print("  expected: " + self.geo_db_mirror1_sha256)
+            print("  found   : " + actual + "\n")
+            return False
+        return True
+
+    def _safe_untar(self, path):
+        """Extract a tar archive WITHOUT tar: every member must be a regular
+        file whose resolved path stays inside the working directory (a hostile
+        archive with '../' members cannot write outside). Returns the count."""
+        import tarfile
+        root = os.path.realpath(os.getcwd())
+        extracted = 0
+        try:
+            with tarfile.open(path, 'r:gz') as archive:
+                for member in archive.getmembers():
+                    if not (member.isfile() or member.isdir()):
+                        print("[Error] [AI] Refusing a non-regular tar member: " + str(member.name) + "\n")
+                        return 0
+                    target = os.path.realpath(os.path.join(root, member.name))
+                    if target != root and not target.startswith(root + os.sep):
+                        print("[Error] [AI] Refusing a tar member outside the repo: " + str(member.name) + "\n")
+                        return 0
+                    if member.isdir() or member.name.endswith('/') or os.path.isdir(target):
+                        continue  # directory-style member: nothing to write
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    source = archive.extractfile(member)
+                    if source is None:
+                        continue
+                    with open(target, 'wb') as out:
+                        while True:
+                            chunk = source.read(65536)
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                    extracted += 1
+        except (tarfile.TarError, OSError) as exc:
+            print("[Error] [AI] Cannot extract the map archive (%s)\n" % type(exc).__name__)
+            return 0
+        print("\n[Info] [AI] [Control] Extracted " + str(extracted) + " verified map file(s) -> [OK!]\n")
+        return extracted
         self._geoip=None
         self._geoasn=None
         self._geoipstatus='nomap'
@@ -113,7 +171,23 @@ class AjaxMap(object):
             print(("[Error] [AI] Something wrong fetching maps from remote servers! -> [Aborting!]"), "\n")
             traceback.print_exc()
             return False #sys.exit(2)
-        subprocess.call(shlex.split('tar zxfv maps.tar.gz'))
+        if not self._verify_map_archive('maps.tar.gz'):
+            # R7: the tarball used to be extracted with no verification at all
+            # (unsigned fetch + 'tar zxfv' = arbitrary path writes from a
+            # hostile or compromised mirror). A digest mismatch refuses it.
+            print("[Error] [AI] Map archive failed its digest check -> [Aborting!]\n")
+            try:
+                os.remove('maps.tar.gz')
+            except OSError:
+                pass
+            return False
+        # extract with a traversal guard: no member may escape the repo dir
+        if not self._safe_untar('maps.tar.gz'):
+            try:
+                os.remove('maps.tar.gz')
+            except OSError:
+                pass
+            return False
         print("\n[Info] [AI] [Control] GeoIP maps and databases -> [OK!]\n")
         # set pygeoip data sources
         self._geoip = pygeoip.GeoIP('maps/GeoLiteCity.dat')
