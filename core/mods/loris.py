@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 # UFONet Slow HTTP requests (LORIS) + [AI] WAF Detection
 def setupSocket(self, ip):
     method = random.choice(self.methods)
+    original_ip = ip # kept for the redirect-fallback below (it overwrites ip)
     port = 80
     if ip.startswith('http://'):
        ip = ip.replace('http://','')
@@ -60,7 +61,7 @@ def setupSocket(self, ip):
                        for rd in a:
                            ip = str(rd)
                    except Exception:  # was: bare except
-                       ip = target
+                       ip = original_ip # 'target' does not exist here (NameError): fall back to the original address
             except Exception:  # was: bare except
                 pass
         else:

@@ -14,7 +14,8 @@ import platform
 python_version = "python"+platform.python_version_tuple()[0]+"."+platform.python_version_tuple()[1] 
 #######################################################
 
-import socket, threading, re, os, time, random, base64, hmac, logging
+import socket, ssl, threading, re, os, time, random, base64, hmac, logging
+LOG = logging.getLogger("ufonet.webgui")
 import webbrowser, subprocess, json, sys, requests
 _AJAX_MAP_CACHE = None
 import urllib.request, urllib.error, urllib.parse
@@ -268,7 +269,13 @@ class ClientThread(threading.Thread):
         try:
             self.socket.send(out.encode('utf-8'))
         except (OSError, socket.error, ssl.SSLError):
-            self.socket.send(out)
+            # a half-sent page is not worth a traceback: retry with the
+            # unencodable characters dropped (the old fallback sent the str
+            # itself, which raises TypeError socket.send() cannot pickle)
+            try:
+                self.socket.send(out.encode('utf-8', 'replace'))
+            except (OSError, socket.error, ssl.SSLError):
+                pass
         self.socket.close()
         if "run" in res and len(res["run"]):
             subprocess.Popen(res["run"], shell=True)

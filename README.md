@@ -152,10 +152,10 @@ on a direct-connect P2P architecture.
 
   For manual installation, run:
 
-       sudo apt-get install -y --no-install-recommends libpython3.12-dev python3-pycurl python3-geoip python3-whois python3-requests libgeoip1 libgeoip-dev
+       sudo apt-get install -y --no-install-recommends libpython3.12-dev python3-pycurl python3-maxminddb python3-whois python3-requests
        python3 -m pip install --upgrade pip --no-warn-script-location --root-user-action=ignore --break-system-packages
        python3 -m pip install pycurl --upgrade --root-user-action=ignore --break-system-packages
-       python3 -m pip install pygeoip requests urllib3 whois scapy pycryptodomex duckduckgo-search dnspython certifi --ignore-installed --root-user-action=ignore --break-system-packages
+       python3 -m pip install requests urllib3 whois scapy pycryptodomex duckduckgo-search dnspython certifi --ignore-installed --root-user-action=ignore --break-system-packages
 
   If any lib is missing at runtime, UFONet 2.0 will try to auto-install it using pip.
 
@@ -240,3 +240,21 @@ in the [LICENSE](./docs/LICENSE) file.
 
   ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-gui4_small.png "UFONet GeoMap /attacking/")
 
+
+#### GeoIP maps (MMDB):
+
+The GUI map reads **GeoLite2/GeoIP2 .mmdb** databases (MaxMind switched to that
+format in 2019, and `pygeoip` -- which read the old GeoLite `.dat` files -- has
+been abandoned since 2014, so it is no longer installed or imported at startup).
+
+- UFONet still fetches the archive from the mirror pinned in
+  `core/ajaxmap.py` and verifies its **sha256** before extracting it. The digest
+  is pinned *with* the URL: if you point `geo_db_mirror1` at an archive of `.mmdb`
+  files, change `geo_db_mirror1_sha256` to the digest published with that archive --
+  a mismatch aborts the download rather than trusting a swapped payload.
+- You can also drop your own databases into `maps/` and skip the download:
+  `maps/GeoIP2-City.mmdb` (or `GeoLite2-City.mmdb`, and the matching ASN file) are
+  auto-detected. MMDB is preferred; a legacy `GeoLiteCity.dat` pair is still read
+  when `pygeoip` happens to be installed.
+- The reader is a distro package (`python3-maxminddb`) or `python3 -m pip install
+  geoip2` / `maxminddb`; nothing is auto-installed at import time any more.

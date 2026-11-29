@@ -16,6 +16,17 @@
 # pycurl is intentionally NOT pinned here: it must come from the distro package
 # (python3-pycurl) so it keeps the apt-patched OpenSSL/libcurl stack. The
 # manylinux wheel vendors its own libssl/libcurl and shadows it.
+#
+# maxminddb (the MMDB reader behind the GeoIP map) is NOT pinned here either:
+# it is a C extension, so it is taken from the distro package
+# (python3-maxminddb) like pycurl and keeps the patched toolchain. Only
+# python3 -m pip install maxminddb (or `pip install geoip2`, which vendors the
+# same reader plus an HTTP client) when you have no distro package.
+#
+# pygeoip is GONE: last release 2014, and MaxMind killed the GeoLite .dat
+# databases it reads in 2019. The map now reads GeoLite2/GeoIP2 .mmdb files
+# (core/ajaxmap.py auto-detects them and keeps the .dat path working only for
+# an archive you already have).
 
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f

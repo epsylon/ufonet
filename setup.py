@@ -14,7 +14,7 @@ import sys, time
 if sys.version_info[0] != 3:
     sys.exit("Sorry, UFONet requires Python >= 3")
 
-libs = ("pygeoip", "requests", "urllib3", "whois", "scapy", "pycryptodome", "ddgs", "dnspython", "certifi")
+libs = ("requests", "urllib3", "whois", "scapy", "pycryptodome", "ddgs", "dnspython", "certifi")
 
 import subprocess, os
 
@@ -65,7 +65,7 @@ if __name__ == '__main__':
             sys.exit()
         sys.exit()
     speech()
-    apt_cmd = "sudo apt-get install -y --no-install-recommends {libdev} python3-pycurl python3-geoip python3-whois python3-requests libgeoip1t64".format(libdev=LIBPYTHON_DEV)  # F8: libgeoip1 -> libgeoip1t64
+    apt_cmd = "sudo apt-get install -y --no-install-recommends {libdev} python3-pycurl python3-maxminddb python3-whois python3-requests".format(libdev=LIBPYTHON_DEV)  # F8: python3-geoip/libgeoip1t64 -> python3-maxminddb (pygeoip is abandoned, 2014; the .dat databases are gone too)
     os.system(apt_cmd)
     install(libs)
     print("\n[UFONET] Setup has been completed!. You can now try to run: ./ufonet\n")

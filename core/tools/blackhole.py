@@ -100,13 +100,32 @@ class AI(Thread):
         _ufonet = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'ufonet')
         _fd, _tmp_out = tempfile.mkstemp(prefix='ufonet-meat-', suffix='.tmp')
         os.close(_fd)
+        # H4 fixes '-t' to a botnet/*.txt BASENAME only, so the old absolute
+        # tmp_dir path was silently refused (and the whole filter no-opped).
+        # Run the -t pass from botnet/ with our own name: still a program-chosen
+        # name inside botnet/, so the operator (or an attacker) cannot aim the
+        # rewrite at an arbitrary file.
+        _root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        _botnet_dir = os.path.join(_root, 'botnet')
+        _meat_name = 'blackhole_meat.txt'
+        _meat_path = os.path.join(_botnet_dir, _meat_name)
+        _wrote_meat = False
         try:
-            subprocess.call([sys.executable, _ufonet, '--force-yes', '-t', self.tmp_dir+'meat.txt'],
-                            shell=False, stdout=open(_tmp_out, 'wb'))
+            os.makedirs(_botnet_dir, exist_ok=True)
+            with open(_meat_path, 'wb') as _meat:
+                for _line in zombies_incoming:
+                    _meat.write(_line.strip() + os.linesep)
+            _wrote_meat = True
         except OSError:
             pass
-        f_tmp = open(_tmp_out, 'rb')
-        f_tmp = open(self.tmp_dir + 'meat.tmp')
+        if _wrote_meat:
+            try:
+                with open(_tmp_out, 'wb') as _out:
+                    subprocess.call([sys.executable, _ufonet, '--force-yes', '-t', _meat_name],
+                                    shell=False, stdout=_out, cwd=_botnet_dir)
+            except OSError:
+                pass
+        f_tmp = open(_tmp_out, 'rb') # the -t output: 'meat.tmp' was never written (FileNotFoundError)
         testoutput=f_tmp.read()
         f_tmp.close()
         try:
@@ -118,9 +137,20 @@ class AI(Thread):
                 print("[Info] [AI] no valid zombies !")
                 return
         else:
-            f_tested = open(self.tmp_dir+'meat.txt')
-            zombies_community = f_tested.readlines()
-            f_tested.close()
+            # the -t pass rewrote our scratch roster in botnet/; read it back
+            try:
+                _meat_tested = _meat_path if _wrote_meat else self.tmp_dir+'meat.txt'
+                f_tested = open(_meat_tested)
+                zombies_community = f_tested.readlines()
+                f_tested.close()
+            except OSError:
+                zombies_community = []
+            if _wrote_meat:
+                # the scratch roster is ours: it must not linger in botnet/
+                try:
+                    os.remove(_meat_path)
+                except OSError:
+                    pass
             o_in = gzip.open(self.target_dir+'abductions.txt.gz', 'rb')
             zombies_army = o_in.readlines()
             initial = len(zombies_army)

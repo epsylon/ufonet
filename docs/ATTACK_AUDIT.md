@@ -21,7 +21,7 @@ the new weapons in `core/mods/`. This is the design document for the
 
 | # | Sev | Finding | Where | Status |
 |---|-----|---------|-------|--------|
-| A1 | high | **thread-per-zombie**: every zombie spawns a raw `threading.Thread`; the cap (`threads + 50`) is a *sleep-loop* throttle, not a pool. At 5k zombies that is 5k thread creations, GIL thrash, and a pycurl handle per request. | `core/main.py: connect_zombies` | open |
+| A1 | high | **thread-per-zombie**: every zombie spawns a raw `threading.Thread`; the cap (`threads + 50`) is a *sleep-loop* throttle, not a pool. At 5k zombies that is 5k thread creations, GIL thrash, and a pycurl handle per request. | `core/main.py: connect_zombies` | fixed |
 | A2 | high | **no per-zombie circuit breaking**: a zombie that failed last round is dialled again this round with the same timeout, every round. One dead redirect costs the same as a live one forever. | `core/zombie.py` / `connect_zombies` | open |
 | A3 | medium | **weapons are dispatched blind**: the three dispatch tables (`_v2_raw`, `_v2_http`, `_legacy_extras`) join with a flat 30s deadline, so a slow weapon silently truncates a fast one's rounds; there is no per-weapon progress reporting. | `core/main.py: run()` | open |
 | A4 | medium | **`rounds` is a request count, not a rate**: the engine has no RPS scheduler (only `--delay` between threads), so "101 rounds" bursts and then idles. A rate-limited `--rps` would be the natural control for stress testing. | everywhere | open |
@@ -43,6 +43,28 @@ the new weapons in `core/mods/`. This is the design document for the
 4. **A5**: extract `build_payload_url()` so the URL concat is testable.
 5. **A1**: replace thread-per-zombie with the pool from (1) + a reuse counter
    in the herd stats.
+
+### A1 (done)
+
+`ZombieDialer` from (1) now backs *every* dispatcher, `connect_zombies()` (the
+head-check path in `testing()`) included -- it was the last caller that still
+spawned one raw `threading.Thread` per zombie and throttled with the
+`threads + 50` sleep loop. Three details had to come with it:
+
+- **the completion signal**: `herd.no_more_zombies()` is a
+  `threading.active_count()` heuristic, and a *persistent* pool keeps its
+  workers alive, so those waits would never fire again (`testing()` used to
+  hang there). `_drain_dialer()` waits on the dialer's own outstanding counter
+  under the same `--expire` timing, and `_retire_dialer()` stops the pool so
+  the purge/abandon/AI waits downstream still see a settled thread count.
+- **flag snapshot**: `send_zombies()` flips `head`/`payload`/`attack_mode`
+  around the submit, and a worker picks the job up later, so the flags are
+  snapshotted when the `Zombie` is built (`Zombie.head` was the only one still
+  read live inside `do_connect()`).
+- **circuit-break reporting**: a skipped zombie goes through `on_skip`
+  (`_dial_skipped`) so the herd still accounts for it.
+
+Regression coverage: `test/head_check_pool/test.py`.
 
 ## New weapons (this branch)
 

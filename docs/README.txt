@@ -56,10 +56,10 @@ You can try to automatically get all required libraries using (as root):
 
 For manual installation, run:
 
-     sudo apt-get install -y --no-install-recommends libpython3.11-dev python3-pycurl python3-geoip python3-whois python3-cryptography python3-requests libgeoip1 libgeoip-dev
+     sudo apt-get install -y --no-install-recommends libpython3.11-dev python3-pycurl python3-maxminddb python3-whois python3-cryptography python3-requests
      python3 -m pip install --upgrade pip --no-warn-script-location --root-user-action=ignore
      python3 -m pip install pycurl --upgrade --root-user-action=ignore
-     python3 -m pip install GeoIP python-geoip pygeoip requests whois scapy pycryptodomex duckduckgo-search --ignore-installed --root-user-action=ignore
+     python3 -m pip install maxminddb requests whois scapy pycryptodomex duckduckgo-search --ignore-installed --root-user-action=ignore
 
 ###############################
 # Searching for 'zombies'

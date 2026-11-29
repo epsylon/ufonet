@@ -9,7 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import ssl, random, re
+import ssl, socket, random, re
 import urllib.request, urllib.error
 import http.client
 from urllib.parse import urlparse as urlparse
@@ -983,8 +983,8 @@ class Inspector(object):
                 except (ValueError, IndexError, KeyError, AttributeError, TypeError): 
                     print('[Error] [AI] Unable to retrieve info from Text file -> [Discarding!]')
                     size = 0
-            biggest_txt = max(list(txts.keys()), key=lambda x: txts[x]) # search/extract biggest file (.txt) value from dict
-            if biggest_text:
+            if txts: # only meaningful with at least one .txt found (and 'biggest_text' never existed: NameError)
+                biggest_txt = max(list(txts.keys()), key=lambda x: txts[x]) # search/extract biggest file (.txt) value from dict
                 biggest_files[biggest_txt] = txts[biggest_txt] # add biggest file (.txt) to list
         except (ValueError, IndexError, KeyError, AttributeError, TypeError): # if not any .txt found, go for next
             pass

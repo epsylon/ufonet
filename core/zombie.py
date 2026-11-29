@@ -46,6 +46,9 @@ class Zombie: # class representing a zombie
         self.ufo = ufo
         self.payload=ufo.payload
         self.attack_mode=ufo.attack_mode
+        self.head=ufo.head # snapshot now too: do_connect() reads these three, and
+                           # a pool worker picks the job up later than the
+                           # submitting thread (head was the only live one)
         self.zombie = zombie
         self.connection_failed=True
 
@@ -64,7 +67,7 @@ class Zombie: # class representing a zombie
         # user-Agent, referer, timeout, retries, threads, delay..
         options = self.ufo.options
         c = pycurl.Curl()
-        if self.ufo.head == True:
+        if self.head == True:
             try:
                 c.setopt(pycurl.URL, self.zombie) # set 'self.zombie' target
             except (pycurl.error, TypeError, ValueError): # was: bare except | pycurl rejects non bytes/str values and non-ascii text -> retry as utf-8 bytes
@@ -199,7 +202,7 @@ class Zombie: # class representing a zombie
                 except Exception:  # was: bare except | retry loop: c.perform() (pycurl.error) plus callback/attribute errors behave as a failed retry
                     self.connection_failed = True
 
-        if self.ufo.head == True: # HEAD reply
+        if self.head == True: # HEAD reply
             try:
                 reply = b.getvalue().decode('utf-8')
             except (ValueError, IndexError, KeyError, AttributeError, TypeError): # was: bare except | UnicodeDecodeError (a ValueError) on non-utf8 headers -> hand back the raw bytes
