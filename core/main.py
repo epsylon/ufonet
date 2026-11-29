@@ -4141,24 +4141,39 @@ class UFONet(object):
         from .webgui import ClientThread
         from .p2p.guard import RateLimiter
         import webbrowser
-        host = '0.0.0.0'
         port = 9999
-        # protection for operators exposing the GUI over I2P/Tor: a token
-        # gate (the GUI can run commands) + per-client rate limiting, plus a
-        # loud warning when the console is reachable from every interface.
         options = getattr(self, 'options', None)
+        # Private by default: bind to loopback so the control panel (which can
+        # run commands) is not reachable from the network unless the operator
+        # opts in with --gui-host 0.0.0.0. Over I2P/Tor the hidden service still
+        # fronts 127.0.0.1, so loopback does not break remote-via-onion use.
+        host = (getattr(options, 'guihost', '') or '127.0.0.1')
         gui_token = (getattr(options, 'guitoken', '') or os.environ.get('UFONET_GUI_TOKEN') or '')
         gui_users = (getattr(options, 'guiusers', '') or os.environ.get('UFONET_GUI_USERS') or 'core/json/gui_users.json')
+        gui_no_auth = bool(getattr(options, 'guinoauth', False))
+        # make the users-file directory so first-run setup can create the file
+        try:
+            os.makedirs(os.path.dirname(gui_users) or '.', exist_ok=True)
+        except OSError:
+            pass
         gui_limiter = RateLimiter(limit=60, window=60.0)
         from .webguiauth import GuiAuth
-        gui_auth = GuiAuth(users_file=gui_users if os.path.exists(gui_users) else '', token=gui_token)
-        if not gui_token and not gui_auth.password_mode:
-            print("[Warning] Web GUI starting WITHOUT --gui-token on 0.0.0.0: anyone who can reach this port can drive attacks.")
-            print("[Warning] Set one with: ./ufonet --gui --gui-token \"$(python3 -c 'import secrets;print(secrets.token_urlsafe(24))')\"\n")
+        gui_auth = GuiAuth(users_file=gui_users, token=gui_token, no_auth=gui_no_auth)
+        _exposed = host not in ('127.0.0.1', 'localhost', '::1')
+        if gui_no_auth:
+            print("[Warning] Web GUI running WITHOUT authentication (--gui-no-auth): anyone who can reach %s:%d can drive attacks." % (host, port))
         elif gui_auth.password_mode:
             print("[Info] Web GUI login enabled for user(s): " + ", ".join(gui_auth.users.names()) + " (captcha + proof-of-work + password" + (" + TOTP" if any(gui_auth.users.has_totp(n) for n in gui_auth.users.names()) else "") + ")")
-        try: 
-            webbrowser.open('http://127.0.0.1:9999', new=1)
+        elif gui_token:
+            print("[Info] Web GUI token gate enabled (Bearer header or ?token=).")
+        else:
+            print("[Info] Web GUI first run: open http://127.0.0.1:%d to create your admin account (captcha + proof-of-work + password)." % port)
+        if _exposed and not gui_no_auth:
+            print("[Info] Web GUI bound to %s (reachable off-host) -- keep the login/token enabled." % host)
+        elif _exposed and gui_no_auth:
+            print("[Warning] Web GUI bound to %s with NO auth: an open attack console on the network." % host)
+        try:
+            webbrowser.open('http://127.0.0.1:%d' % port, new=1)
             tcpsock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             tcpsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             tcpsock.bind((host,port))

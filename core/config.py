@@ -332,6 +332,8 @@ def build_parser() -> argparse.ArgumentParser:
     group10.add_argument("--gui-token", dest="guitoken", metavar="TOKEN", help="Require this token to use the web GUI (Bearer header or ?token=); also reads $UFONET_GUI_TOKEN")
     group10.add_argument("--gui-users", dest="guiusers", metavar="FILE", help="Password file for the web GUI login (captcha + proof-of-work + password, optional 2FA); also reads $UFONET_GUI_USERS")
     group10.add_argument("--gui-add-user", dest="guiadduser", metavar="NAME", help="Enroll a web GUI user (password + optional TOTP) and exit")
+    group10.add_argument("--gui-host", dest="guihost", metavar="ADDRESS", help="Bind the web GUI to this address (default 127.0.0.1 -- local only; use 0.0.0.0 to expose on every interface)")
+    group10.add_argument("--gui-no-auth", action="store_true", dest="guinoauth", help="Run the web GUI with NO login/first-run setup (open console -- not recommended)")
     return parser
 
 

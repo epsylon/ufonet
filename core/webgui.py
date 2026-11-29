@@ -163,7 +163,7 @@ def safe_static_path(page):
             return target
     return None
 
-host = "0.0.0.0"
+host = "127.0.0.1"  # private by default; main.py honors --gui-host for the real launch
 port = 9999
 
 class ClientThread(threading.Thread):
@@ -225,15 +225,63 @@ class ClientThread(threading.Thread):
                         return True
         return False
 
+    def _read_request(self, cap=131072):
+        """Read the request, including a Content-Length POST body if present.
+
+        The login/setup forms POST their fields, and a single recv() is not
+        guaranteed to deliver the whole body -- so when the headers declare a
+        Content-Length that has not fully arrived, keep reading until it does.
+
+        It must NOT block waiting for the ``\\r\\n\\r\\n`` terminator: a minimal
+        client may send an unterminated request and then wait for the response
+        (deadlocking a strict reader against itself). If the first read has no
+        terminator we proceed with what arrived, exactly as the old single
+        recv() did. A socket timeout backstops every read so a silent or slow
+        client can never wedge a worker thread."""
+        try:
+            self.socket.settimeout(20)
+        except (OSError, socket.error, AttributeError):
+            pass  # AttributeError: a mock socket without settimeout (tests)
+        try:
+            data = self.socket.recv(8192)
+        except (OSError, socket.error, ssl.SSLError):
+            return b""
+        if not data:
+            return b""
+        head, sep, body = data.partition(b"\r\n\r\n")
+        if not sep:
+            return data  # headers not terminated in the first read: use as-is
+        length = 0
+        for line in head.split(b"\r\n"):
+            if line[:15].lower() == b"content-length:":
+                try:
+                    length = int(line.split(b":", 1)[1].strip())
+                except (ValueError, IndexError):
+                    length = 0
+                break
+        length = max(0, min(length, cap))
+        while len(body) < length and len(data) < cap:
+            try:
+                more = self.socket.recv(8192)
+            except (OSError, socket.error, ssl.SSLError):
+                break
+            if not more:
+                break
+            data += more
+            body += more
+        return data
+
     def run(self):
         if self.limiter is not None and not self.limiter.allow("gui", str(self.ip)):
             self._deny("429 Too Many Requests",
                        "[AI] Rate limited: too many GUI requests from your address.\n")
             return
-        req = self.socket.recv(2048)
-        if self.auth is not None and self.auth.password_mode:
-            # interactive auth: captcha + proof-of-work + password (+ 2FA);
-            # GuiAuth.handle returns None to pass, or a response to send.
+        req = self._read_request()
+        if self.auth is not None:
+            # GuiAuth decides: a valid session / token / --gui-no-auth pass
+            # (returns None); otherwise it returns the login, first-run setup,
+            # or 403 response to send. It gates EVERY request, so first-run
+            # setup (no users yet) is no longer an open console.
             verdict = self.auth.handle(req, str(self.ip))
             if verdict is not None:
                 try:
@@ -247,8 +295,9 @@ class ClientThread(threading.Thread):
                         pass
                 return
         elif self.token and not self._authorized(req):
-            # refused BEFORE Pages.get: an unauthenticated request must never
-            # reach a page that can set res["run"] (a shell command).
+            # no GuiAuth object (standalone webgui launch): fall back to the
+            # token gate. Refused BEFORE Pages.get: an unauthenticated request
+            # must never reach a page that can set res["run"] (a shell command).
             self._deny("403 Forbidden",
                        "[AI] This UFONet web interface requires --gui-token.\n")
             return
@@ -956,7 +1005,7 @@ Last update: <font color='"""+ self.missions_status_color + """'>"""+ self.missi
 """ + self.pages["/footer"]
 
     def html_board(self):
-        self.board_welcome = "<div id='board_warning' style='display: none;'><pre><u>WARNING:</u> <br><br> 1) This is our 'Space Cantina': DON'T BE A LAMER!!! <br> 2) NO language RESTRICTIONS <br> 3) ABUSING == #HACKBACK (THIS IS NOT KIND OF FAME YOU WANT)<br> 4) CONTENT can be MODIFIED/REMOVED without notice<br> 5) LOVE, DONATIONS and REPORTS -> <a href='http://127.0.0.1:9999/help' target='_blank'>HERE</a></pre></div>" # board hardcoded warning (hehe)
+        self.board_welcome = "<div id='board_warning' style='display: none;'><pre><u>Board guidelines:</u> <br><br> 1) Shared message board for operators. <br> 2) Be civil &mdash; no harassment. <br> 3) Don't post credentials, targets or anything you can't share. <br> 4) Content may be moderated or removed without notice. <br> 5) Help, feedback and donations &rarr; <a href='/help' target='_blank'>HERE</a></pre></div>" # relative link: works whatever host/port the GUI is bound to
         self.board_topic = "<select id='board_selector'><option value='general'>GENERAL</option><option value='opsec'> - OPSEC: #UFOSTORM</option><option value='faq'>UFONET/FAQ</option><option value='bugs'>UFONET/BUGS</option><option value='media'>UFONET/MEDIA</option></select>"
         self.board_send_msg = "<button title='Send your message to the Board (REMEMBER: you will cannot remove it!)...' onclick='SendMessage()'>SEND IT!</button>"
         if '"profile_token": "NONE"' in open(self.mothership_boardcfg_file).read():
@@ -4827,7 +4876,7 @@ function runCommandX(cmd,params) {
             if pGet=={}:
                 self.pages["/cmd_view_army"] = self.html_army_map()
         if page == "/cmd_view_attack":
-            if 'target' in list(pGet.keys()) != None:
+            if 'target' in pGet:
                 self.pages["/cmd_view_attack"] = self.html_army_map(pGet['target'])
         if page == "/cmd_test_army":
             self.pages["/cmd_test_army"] = "<pre>Waiting for testing results...</pre>"

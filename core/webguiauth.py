@@ -317,28 +317,48 @@ class SessionStore:
 LOGIN_TEMPLATE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>UFONet :: login</title>
 <style>
- body{background:#000;color:#0f0;font:14px monospace;text-align:center;padding-top:6vh}
- .box{border:1px solid #0f0;padding:18px;display:inline-block;text-align:left;min-width:340px}
- .piece{display:inline-block;border:1px solid #0f0;padding:10px 14px;margin:6px;cursor:grab;user-select:none}
- #drop{border:2px dashed #0f0;padding:26px;margin:12px 0;text-align:center}
- input,button{background:#000;color:#0f0;border:1px solid #0f0;font:14px monospace;padding:8px;margin:4px}
- #pow{font-size:12px;color:#080}
+ :root{--bg:#0a0e0a;--panel:#0c120c;--fg:#8ef58e;--dim:#4f7f4f;--line:#1d3b1d;--accent:#39ff14;--err:#ff6b6b}
+ *{box-sizing:border-box}
+ body{background:var(--bg);color:var(--fg);font:14px/1.55 ui-monospace,Menlo,Consolas,monospace;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+ .box{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:26px 28px;width:min(430px,94vw);box-shadow:0 18px 60px rgba(0,0,0,.6)}
+ h1{font-size:18px;margin:0 0 2px;letter-spacing:.5px;font-weight:700}
+ h1 .ufo{color:var(--accent)}
+ .sub{color:var(--dim);font-size:12px;margin:0 0 16px}
+ label{display:block;color:var(--dim);font-size:11px;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.6px}
+ input[type=text],input[type=password]{width:100%;background:#050805;color:var(--fg);border:1px solid var(--line);border-radius:6px;font:14px monospace;padding:9px 10px}
+ input:focus{outline:none;border-color:var(--accent)}
+ button{width:100%;margin-top:18px;background:var(--accent);color:#031003;border:0;border-radius:6px;font:700 14px monospace;padding:11px;cursor:pointer;letter-spacing:.5px}
+ .piece{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:4px 6px 4px 0;cursor:grab;user-select:none;font-size:20px;background:#081008}
+ .piece.glow{border-color:var(--accent);color:var(--accent);box-shadow:0 0 10px rgba(57,255,20,.55)}
+ #drop{border:2px dashed var(--line);border-radius:8px;padding:20px;margin:10px 0;text-align:center;color:var(--dim)}
+ #drop.ok{border-color:var(--accent);color:var(--accent)}
+ #pow{font-size:12px;color:var(--dim);margin-top:12px}
+ .err{color:var(--err);border:1px solid var(--err);border-radius:6px;padding:8px 10px;margin:0 0 14px;font-size:13px}
+ .chk{display:flex;align-items:center;gap:8px;margin-top:12px}
+ .chk input{width:auto}
+ .chk label{margin:0;text-transform:none;letter-spacing:0;color:var(--fg)}
+ .secret{word-break:break-all;color:var(--accent);border:1px solid var(--line);border-radius:6px;padding:10px;margin:10px 0;font-size:13px}
+ a{color:var(--accent)}
 </style></head><body>
 <div class="box">
- <h2>UFONet web interface</h2>
- <p>Drag the <b>glowing</b> piece into the box, then sign in.</p>
- <div id="pieces">@@pieces@@</div>
- <div id="drop">drop here</div>
- <form method="get" onsubmit="return finalize()">
+ <h1><span class="ufo">UFO</span>Net web interface</h1>
+ <p class="sub">sign in to the control panel</p>
+ @@error@@
+ <form method="post" action="/" onsubmit="return finalize()">
   <input type="hidden" name="challenge" value="@@challenge@@">
   <input type="hidden" name="pow" value="@@pow_challenge@@">
   <input type="hidden" name="pow_bits" value="@@pow_bits@@">
   <input type="hidden" name="captcha" id="captcha" value="">
   <input type="hidden" name="pow_nonce" id="pow_nonce" value="">
-  <div>user <input name="user" autocomplete="username"></div>
-  <div>pass <input name="pass" type="password" autocomplete="current-password"></div>
-  <div>2FA <input name="totp" inputmode="numeric" placeholder="if enabled"></div>
-  <div><button type="submit" id="go">sign in</button></div>
+  <label>drag the glowing piece into the box</label>
+  <div id="pieces">@@pieces@@</div>
+  <div id="drop">drop here</div>
+  <!--LOGIN_FIELDS-->
+  <label>user</label><input type="text" name="user" autocomplete="username">
+  <label>password</label><input type="password" name="pass" autocomplete="current-password">
+  <label>2FA code (if enabled)</label><input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code">
+  <button type="submit" id="go">sign in</button>
+  <!--/LOGIN_FIELDS-->
   <div id="pow">proof-of-work @@pow_bits@@ bits: <span id="powstate">waiting for drop</span></div>
  </form>
 </div>
@@ -351,7 +371,8 @@ function drop(ev) {
   var id = ev.dataTransfer.getData("text");
   if (id !== EXPECT) { document.getElementById("drop").textContent = "wrong piece"; return; }
   document.getElementById("captcha").value = id;
-  document.getElementById("drop").textContent = "captcha solved";
+  var box = document.getElementById("drop");
+  box.textContent = "captcha solved"; box.classList.add("ok");
   mine();
 }
 function mine() {
@@ -431,8 +452,18 @@ function SHA256_HEX(msg) {
 }
 </script>
 <script>
+function finalize() {
+  if (!document.getElementById("captcha").value) {
+    document.getElementById("drop").textContent = "drag the glowing piece first"; return false;
+  }
+  if (!document.getElementById("pow_nonce").value) {
+    document.getElementById("powstate").textContent = "still mining -- wait a moment"; return false;
+  }
+  return true;
+}
 window.addEventListener("DOMContentLoaded", function() {
   document.querySelectorAll(".piece").forEach(function(p) {
+    if (p.id === EXPECT) p.classList.add("glow");
     p.addEventListener("dragstart", drag);
   });
   document.getElementById("drop").addEventListener("dragover", allow);
@@ -441,6 +472,46 @@ window.addEventListener("DOMContentLoaded", function() {
 </script>
 </body></html>
 """
+
+
+# The first-run setup page reuses the login page's CSS + proof-of-work/captcha
+# JS verbatim (derived by substitution) so there is exactly one copy to audit.
+_LOGIN_FIELDS = """  <label>user</label><input type="text" name="user" autocomplete="username">
+  <label>password</label><input type="password" name="pass" autocomplete="current-password">
+  <label>2FA code (if enabled)</label><input type="text" name="totp" inputmode="numeric" autocomplete="one-time-code">
+  <button type="submit" id="go">sign in</button>"""
+
+_SETUP_FIELDS = """  <input type="hidden" name="setup" value="1">
+  <label>new username</label><input type="text" name="new_user" autocomplete="username">
+  <label>password (min 8 chars)</label><input type="password" name="new_pass" autocomplete="new-password">
+  <label>confirm password</label><input type="password" name="new_pass2" autocomplete="new-password">
+  <div class="chk"><input type="checkbox" name="enable_totp" id="enable_totp" value="1"><label for="enable_totp">enable 2FA (TOTP)</label></div>
+  <button type="submit" id="go">create account</button>"""
+
+SETUP_TEMPLATE = (
+    LOGIN_TEMPLATE
+    .replace("UFONet :: login", "UFONet :: first-run setup")
+    .replace('<h1><span class="ufo">UFO</span>Net web interface</h1>',
+             '<h1><span class="ufo">UFO</span>Net first-run setup</h1>')
+    .replace("sign in to the control panel",
+             "no account exists yet -- create the admin account for this panel")
+    .replace(_LOGIN_FIELDS, _SETUP_FIELDS)
+)
+
+# Shown once after a user enables TOTP at setup: the secret to enroll, then login.
+_TOTP_DONE_TEMPLATE = (
+    (LOGIN_TEMPLATE.split("<body>", 1)[0] + "<body>")
+    .replace("UFONet :: login", "UFONet :: 2FA enrolled")
+    + """
+<div class="box">
+ <h1><span class="ufo">UFO</span>Net 2FA enrolled</h1>
+ <p class="sub">add this secret to your authenticator app, then sign in</p>
+ <div class="secret">@@secret@@</div>
+ <p class="sub">otpauth://totp/UFONet:@@user@@?secret=@@secret@@&amp;issuer=UFONet</p>
+ <a href="/">continue to sign in &rarr;</a>
+</div>
+</body></html>"""
+)
 
 
 class GuiAuth:
@@ -452,8 +523,11 @@ class GuiAuth:
     (``--gui-token``), or a completed login all pass the gate.
     """
 
-    def __init__(self, users_file: str = "", token: str = "", pow_difficulty: int = POW_DIFFICULTY) -> None:
+    def __init__(self, users_file: str = "", token: str = "", pow_difficulty: int = POW_DIFFICULTY,
+                 no_auth: bool = False, allow_setup: bool = True) -> None:
         self.token = token or ""
+        self.no_auth = bool(no_auth)
+        self.allow_setup = bool(allow_setup)
         self.pow = ProofOfWork(difficulty=pow_difficulty)
         self.captcha = DragCaptcha()
         self.sessions = SessionStore()
@@ -464,6 +538,14 @@ class GuiAuth:
     @property
     def password_mode(self) -> bool:
         return bool(self.users and self.users.names())
+
+    @property
+    def setup_mode(self) -> bool:
+        """First run: a users store exists but is empty, setup is allowed, and
+        no other gate (token / --gui-no-auth) was chosen. This turns the old
+        silent-open default into a forced 'create the first admin' page."""
+        return bool(self.users is not None and not self.users.names()
+                    and self.allow_setup and not self.no_auth and not self.token)
 
     # -- request handling ----------------------------------------------------
     def _cookies(self, req: bytes) -> dict:
@@ -480,10 +562,57 @@ class GuiAuth:
                         out[key.strip()] = value.strip()
         return out
 
-    def _bearer(self, req: bytes) -> bool:
+    def _token_ok(self, req: bytes) -> bool:
+        """A configured token via ``Authorization: Bearer`` or ``?token=``,
+        compared exactly and in constant time (not a substring over the raw
+        request, which 'Bearer tokX' / 'Referer: ...token=tok' would satisfy)."""
         if not self.token:
             return False
-        return ("Authorization: Bearer " + self.token).encode() in req
+        try:
+            probe = req.decode("latin-1", "replace") if isinstance(req, bytes) else req
+        except Exception:
+            return False
+        for line in probe.split("\r\n"):
+            if line.lower().startswith("authorization:"):
+                value = line.split(":", 1)[1].strip()
+                if value[:7].lower() == "bearer ":
+                    value = value[7:].strip()
+                if value and hmac.compare_digest(value, self.token):
+                    return True
+        value = self._query(req).get("token", "")
+        if value:
+            from urllib.parse import unquote
+            try:
+                value = unquote(value)
+            except Exception:
+                pass
+            if hmac.compare_digest(value, self.token):
+                return True
+        return False
+
+    def _body(self, req: bytes) -> dict:
+        """Form-urlencoded POST body. The login/setup forms POST, so the
+        password never lands in the URL or the access log."""
+        try:
+            text = req.decode("latin-1", "replace") if isinstance(req, bytes) else req
+        except Exception:
+            return {}
+        idx = text.find("\r\n\r\n")
+        if idx < 0:
+            return {}
+        out = {}
+        for pair in text[idx + 4:].split("&"):
+            if "=" in pair:
+                key, _, value = pair.partition("=")
+                out[key.strip()] = value.strip()
+        return out
+
+    def _params(self, req: bytes) -> dict:
+        """Submitted fields: POST body wins, query merged in so ``?token=`` and
+        scripted GET callers keep working."""
+        params = self._query(req)
+        params.update(self._body(req))
+        return params
 
     def _query(self, req: bytes) -> dict:
         try:
@@ -507,22 +636,32 @@ class GuiAuth:
         sid = cookies.get(SESSION_COOKIE, "")
         if sid and self.sessions.valid(sid, ip):
             return None
-        if self._bearer(req):
+        if self.no_auth:
+            # explicit --gui-no-auth: the legacy open console (with the warning)
             return None
-        if not self.password_mode:
-            # no users configured: the token gate (or the legacy open GUI) applies
+        if self._token_ok(req):
             return None
-
-        params = self._query(req)
-        if "user" in params:
-            return self._login_response(req, ip, params)
-        return self._login_page()
+        if self.password_mode:
+            params = self._params(req)
+            if "user" in params:
+                return self._login_response(req, ip, params)
+            return self._login_page()
+        if self.setup_mode:
+            params = self._params(req)
+            if "new_user" in params:
+                return self._setup_response(req, ip, params)
+            return self._setup_page()
+        if self.token:
+            # a token was required but not presented: never reach a page that
+            # can set res["run"] (a shell command)
+            return self._deny_token()
+        return None
 
     def _login_response(self, req: bytes, ip: str, params: dict) -> str:
-        from urllib.parse import unquote
+        from urllib.parse import unquote_plus
 
         def get(key: str) -> str:
-            return unquote(params.get(key, "")).strip()
+            return unquote_plus(params.get(key, "")).strip()
 
         if not self.captcha.verify(get("challenge"), get("captcha")):
             return self._login_page(error="captcha failed")
@@ -545,10 +684,10 @@ class GuiAuth:
             % (SESSION_COOKIE, sid)
         )
 
-    def _login_page(self, error: str = "") -> str:
+    def _render(self, template: str, error: str = "") -> str:
         captcha = self.captcha.issue()
         pow_challenge, bits = self.pow.issue()
-        html = LOGIN_TEMPLATE
+        html = template
         html = html.replace("@@pieces@@", "".join(
             '<div class="piece" id="%s" draggable="true">%s</div>' % (p, chr(0x25C6 + i))
             for i, p in enumerate(captcha.pieces)
@@ -557,9 +696,60 @@ class GuiAuth:
         html = html.replace("@@pow_challenge@@", pow_challenge)
         html = html.replace("@@pow_bits@@", str(bits))
         html = html.replace("@@expected@@", captcha.expected)
-        if error:
-            html = html.replace("<h2>", '<h2 style="color:#f44">%s</h2><h2>' % error)
+        html = html.replace("@@error@@", ('<div class="err">%s</div>' % error) if error else "")
         return "HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n" + html
+
+    def _login_page(self, error: str = "") -> str:
+        return self._render(LOGIN_TEMPLATE, error)
+
+    def _setup_page(self, error: str = "") -> str:
+        return self._render(SETUP_TEMPLATE, error)
+
+    def _deny_token(self) -> str:
+        return ("HTTP/1.0 403 Forbidden\r\nContent-Type: text/plain\r\n\r\n"
+                "[AI] This UFONet web interface requires a valid --gui-token.\n")
+
+    def _setup_response(self, req: bytes, ip: str, params: dict) -> str:
+        """First-run submit: captcha + PoW, then create the first admin account."""
+        import re as _re
+        from urllib.parse import unquote_plus
+
+        def get(key: str) -> str:
+            return unquote_plus(params.get(key, "")).strip()
+
+        if not self.captcha.verify(get("challenge"), get("captcha")):
+            return self._setup_page(error="captcha failed")
+        if not self.pow.verify(get("pow"), get("pow_nonce")):
+            return self._setup_page(error="proof-of-work failed")
+        user = get("new_user")
+        pw = get("new_pass")
+        pw2 = get("new_pass2")
+        if not _re.match(r"^[A-Za-z0-9_.\-]{1,64}$", user):
+            return self._setup_page(error="username: 1-64 of letters, digits, . _ -")
+        if len(pw) < 8:
+            return self._setup_page(error="password must be at least 8 characters")
+        if pw != pw2:
+            return self._setup_page(error="passwords do not match")
+        totp_secret = new_totp_secret() if get("enable_totp") in ("1", "on", "true") else ""
+        if not self.users.add_user(user, pw, totp_secret):
+            return self._setup_page(error="could not create the account (users file not writable?)")
+        LOG.info("GUI first-run account created: %r from %s", user, ip)
+        if totp_secret:
+            # show the secret to enroll; the first login then proves the code
+            html = (_TOTP_DONE_TEMPLATE
+                    .replace("@@secret@@", totp_secret)
+                    .replace("@@user@@", user))
+            return "HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n" + html
+        # no 2FA: sign the new admin straight in
+        sid = self.sessions.create(ip, user)
+        if not sid:
+            return self._login_page(error="account created -- now sign in")
+        return (
+            "HTTP/1.0 302 Found\r\n"
+            "Set-Cookie: %s=%s; HttpOnly; Path=/; SameSite=Strict\r\n"
+            "Location: /\r\nContent-Type: text/plain\r\n\r\n[AI] Admin created. Signed in.\n"
+            % (SESSION_COOKIE, sid)
+        )
 
 
 def new_totp_secret() -> str:

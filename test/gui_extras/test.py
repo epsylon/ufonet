@@ -15,7 +15,7 @@ EXPECTED_INPUTS = [
 ]
 
 proc = subprocess.Popen(
-    [sys.executable, "ufonet", "--gui"],
+    [sys.executable, "ufonet", "--gui", "--gui-no-auth"],
     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     preexec_fn=os.setsid,
 )
