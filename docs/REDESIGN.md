@@ -121,10 +121,17 @@ CLI additions (new flags, all optional, zero effect on existing flags):
 | 2026-11-29 | p2p CLI wired (--magnet/--p2p-dir/--p2p-sync/--share-torrent/--i2p-*/--discover-peers/--deploy-agent) + `_run_p2p_pass` | done (89270c8) |
 | 2026-11-29 | main.py EUID chain deduplicated (15 blocks -> 1 table loop, 165 -> 27 lines) | done (39fa9fd) |
 | 2026-11-29 | wave 3: docs (docs/P2P.md + README section), CLI-contract suite, type hints on 11 modules, engine sweep (herd/zombie/crypto) | done (b033048, 2bd01e4) |
+| 2026-11-29 | hardening: core/p2p/guard.py (rate limit, byte/entry caps, name+entry validation, SSRF policy, circuit breaker) + web GUI token gate + docs section | done (ef58c93, 63319d4) |
+| 2026-11-29 | audit fixes round 1: roster atomic write, read-vs-missing, herd thread safety | done (336f5e5, f314e1c) |
+| 2026-11-29 | audit fixes round 2 (critical): GUI command-injection choke point, wargames argv, exact-match token gate, traversal confinement, rounds-0-off, proxy guard, execvpe, GUI XSS/SSRF, mods/tools hardening, herd tempdir, extract_dorks | done (9c70771, 171ac0e) |
+| 2026-11-29 | camofox-browser dorking engine (core/browser.py) + google.com/url?q= unwrapping | done (d0f072d) |
+| 2026-11-29 | 4 new weapons: SACKPANIC, GETBULK, RUDY, PIPELINE + docs/ATTACK_AUDIT.md | done (25f423c) |
 
 ## Progress summary
 
-- **Suite**: 31/31 baseline -> **43/43 green** (12 new suites)
-- **main.py**: 6,782 -> 6,549 lines and dropping; god-class state/config/roster/crypto extracted
-- **Bare excepts**: 450 replaced (135 mods, 315 tools/webgui + engine sweep pending)
-- **Bugs fixed**: `int("broken!")` startup crash, `model.txt` NameError, `auth[:7]` double-prefix, `.i2p` port handling
+- **Suite**: 31/31 baseline -> **52/52 green** (21 new suites)
+- **main.py**: 6,782 -> ~6,600 lines; god-class state/config/roster/crypto extracted
+- **Bare excepts**: 450 replaced (135 mods, 315 tools/webgui, 25 herd/zombie/crypto)
+- **New modules**: settings, config, crypto, net, state, roster, p2p/{torrent,swarm,discovery,agent,guard}, browser, webguiauth
+- **Bugs fixed**: `int("broken!")` startup crash, `model.txt` NameError, `auth[:7]` double-prefix, `.i2p` port handling, roster-wipe purge (chained comparison), `-t` arbitrary write, 15-block EUID chain, `--mod 0` firing 101 rounds, broken sudo re-exec, GUI RCE/XSS/traversal/SSRF class, wargames `os.system`, nuke `os.system`, predictable `/tmp` path
+- **Next (documented in docs/ATTACK_AUDIT.md)**: A1-A5 attack-engine redesign (bounded zombie pool, circuit breaking, --rps scheduler, payload extraction)

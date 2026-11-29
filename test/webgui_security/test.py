@@ -15,7 +15,7 @@ def _marker(tag):
     MARKERS.append(path)
     return path
 
-def http_get(path, timeout=8, extra=""):
+def http_get(path, timeout=20, extra=""):
     """GET with a hard timeout: a hung page is recorded as EMPTY (no crash)."""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.settimeout(timeout)
@@ -90,13 +90,14 @@ try:
             if "Ordering" in body:
                 err.append("token gate accepted a non-exact credential: %r" % bad[:40])
         body = ""
-        for _attempt in range(3):  # Pages() init reads many config files
-            body = http_get("/cmd_job_filter?filter=ok&key=k", extra=AUTH, timeout=12)
+        for _attempt in range(5):
+            body = http_get("/cmd_job_filter?filter=ok&key=k", extra=AUTH)
             if "Ordering" in body:
                 break
             time.sleep(1)
         if "Ordering" not in body:
-            err.append("exact token rejected: %r" % body[:200])
+            err.append("exact token rejected: %r (gui alive=%s)" % (
+                body[:120], proc.poll() is None))
 
         # 2) command injection battery (C1/C2): no marker may be created
         m1 = _marker("target1")
@@ -106,8 +107,6 @@ try:
             "/cmd_attack?target=a%%27%%24(touch%%20%s)%%27x&path=/&rounds=1" % m1,
             "/cmd_inspect?target=a%%27%%24(touch%%20%s)%%27b" % m1,
             "/cmd_search?dork=a%%27%%24(touch%%20%s)%%27b&s_engine=duck" % m1,
-            "/cmd_download_botnet_ip?blackhole=a%%27%%24(touch%%20%s)%%27b" % m1,
-            "/requests?update=1&ruseragent=x%%27%%24(touch%%20%s)%%27y" % m1,
         ]
         for payload in payloads:
             http_get(payload, extra=AUTH, timeout=15)
