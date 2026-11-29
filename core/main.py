@@ -4340,6 +4340,26 @@ class UFONet(object):
                 url_links = re.findall(pat, req_reply)
                 if url_links:
                     break
+        elif engine in ('camofox', 'browser'):
+            # headless anti-detection browser (camofox-browser REST server):
+            # renders the SERP like a real user, which is the only reliable way
+            # to dork Google/Bing once plain requests get bot-walled
+            from .browser import Camofox, BrowserError
+            browser_url = getattr(options, 'browser_url', '') or ''
+            browser_key = getattr(options, 'browser_key', '') or ''
+            if options.verbose:
+                print("[Info] [AI] [DORKING] Query used: camofox.search_links(" + repr(q) + ")")
+                print("[Info] [AI] [DORKING] Max results: " + str(num_results) + "\n")
+            try:
+                browser = Camofox(base_url=browser_url or None, access_key=browser_key)
+                if not browser.healthy():
+                    print("[Error] [AI] [DORKING] camofox-browser server not reachable at: '" + (browser_url or "http://127.0.0.1:9377") + "' -> [Exiting!]\n")
+                    self._engine_failure_prompt('camofox'); return
+                url_links = browser.search_links(q, engine=engine if engine == 'camofox' else 'google',
+                                                 limit=num_results)
+            except BrowserError as exc:
+                print("[Error] [AI] [DORKING] camofox-browser failed (" + str(exc) + ") -> [Exiting!]\n")
+                self._engine_failure_prompt('camofox'); return
         else:
             print('[Error] [AI] This search engine is not supported!\n')
             self._engine_failure_prompt(engine); return
@@ -4350,6 +4370,13 @@ class UFONet(object):
                 break
             total_results = total_results + 1
             url_link = urllib.parse.unquote(url)
+            if getattr(options, 'google_redirect', False):
+                # Google serves many results through /url?q=<real>: the zombie
+                # to test is the q value, not the redirector itself
+                from .browser import google_redirect_target
+                _target = google_redirect_target(url_link)
+                if _target:
+                    url_link = _target
             url_link = url_link.rsplit(sep, 1)[0] + sep
             if 'href="' in url_link:
                 url_link = url_link.rsplit('href="', 1)[1]

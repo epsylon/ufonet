@@ -316,7 +316,12 @@ def build_parser() -> argparse.ArgumentParser:
     group10.add_argument("--manifest", dest="manifest", metavar="FILE", help="Signed payload manifest file (for --deploy-agent)")
     group10.add_argument("--manifest-key", dest="manifest_key", metavar="KEY", help="Shared passphrase for manifest signature verification")
     group10.add_argument("--force-redeploy", action="store_true", dest="force_redeploy", help="Re-fetch every manifest entry, ignoring local hashes")
+    group10.add_argument("--browser-url", dest="browser_url", metavar="URL", help="camofox-browser server for --engine camofox (default: 'http://127.0.0.1:9377')")
+    group10.add_argument("--browser-key", dest="browser_key", metavar="KEY", help="camofox-browser access key (CAMOFOX_ACCESS_KEY)")
+    group10.add_argument("--google-redirect", action="store_true", dest="google_redirect", help="Un-wrap google.com/url?q= redirect result links")
     group10.add_argument("--gui-token", dest="guitoken", metavar="TOKEN", help="Require this token to use the web GUI (Bearer header or ?token=); also reads $UFONET_GUI_TOKEN")
+    group10.add_argument("--gui-users", dest="guiusers", metavar="FILE", help="Password file for the web GUI login (captcha + proof-of-work + password, optional 2FA); also reads $UFONET_GUI_USERS")
+    group10.add_argument("--gui-add-user", dest="guiadduser", metavar="NAME", help="Enroll a web GUI user (password + optional TOTP) and exit")
     return parser
 
 
@@ -324,7 +329,7 @@ def parse_args(user_args: list[str] | None = None) -> argparse.Namespace | bool:
     """Parse argv; print the banner (and return False) when nothing actionable given."""
     parser = build_parser()
     options = parser.parse_args(user_args)
-    if (not options.test and not options.testrpc and not options.target and not options.target_list and not options.checktor and not options.testufonet and not options.mod_target and not options.list_engines and not options.search and not options.dorks and not options.inspect and not options.abduction and not options.update and not options.download_nodes and not options.web and not options.attackme and not options.upip and not options.dip and not options.blackhole and not options.grider and not options.cryptomsg and not options.shownet and not options.xray and not options.timeline and not options.examples and not options.autosearch and not options.testoffline and not options.testall and not options.deploy and not options.magnets and not options.p2p_sync and not options.share_torrent and not options.discover_peers and not options.deploy_agent):
+    if (not options.test and not options.testrpc and not options.target and not options.target_list and not options.checktor and not options.testufonet and not options.mod_target and not options.list_engines and not options.search and not options.dorks and not options.inspect and not options.abduction and not options.update and not options.download_nodes and not options.web and not options.attackme and not options.upip and not options.dip and not options.blackhole and not options.grider and not options.cryptomsg and not options.shownet and not options.xray and not options.timeline and not options.examples and not options.autosearch and not options.testoffline and not options.testall and not options.deploy and not options.magnets and not options.p2p_sync and not options.share_torrent and not options.discover_peers and not options.deploy_agent and not options.guiadduser):
         print('='*75, "\n")
         print("888     888 8888888888 .d88888b.  888b    888          888    ")
         print("888     888 888        d88P" "Y888b  8888b   888          888    ")
