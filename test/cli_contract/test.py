@@ -238,8 +238,10 @@ try:
         if r.returncode != 0:
             err.append(f"--deploy-agent exited {r.returncode}")
         out = r.stdout
-        if "No readable manifest" not in out:
-            err.append("--deploy-agent did not abort with 'No readable manifest'")
+        # F9: with no manifest AND no --manifest-key, the key check fires first
+        # (the built-in key is public and forgeable) -- either clean abort counts.
+        if "No readable manifest" not in out and "manifest-key" not in out:
+            err.append("--deploy-agent did not abort cleanly (no key/manifest error)")
         if "Traceback (most recent call last)" in out:
             err.append(f"--deploy-agent printed a traceback: {out.strip()[-400:]}")
         if os.path.isdir(os.path.join(REPO, "payloads")):

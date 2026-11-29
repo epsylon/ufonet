@@ -14,7 +14,7 @@ import platform
 python_version = "python"+platform.python_version_tuple()[0]+"."+platform.python_version_tuple()[1] 
 #######################################################
 
-import socket, threading, re, os, time, random, base64
+import socket, threading, re, os, time, random, base64, hmac, logging
 import webbrowser, subprocess, json, sys, requests
 _AJAX_MAP_CACHE = None
 import urllib.request, urllib.error, urllib.parse
@@ -54,16 +54,109 @@ games_msg_sep = "#G#" # games stream separator
 globalnet_msg_sep = "#$#" # globalnet stream separator
 badkeys = [";", "/"] # some bad keys
 
+# ---------------------------------------------------------------------------
+# Input validation (webgui is a command console: every GET value below ends up
+# in a shell command, an HTML page, or a file write).
+# ---------------------------------------------------------------------------
+import html as _html
+import json as _json
+import re as _re
+
+def esc(value):
+    """HTML-escape a value for element/attribute contexts."""
+    return _html.escape(str(value), quote=True)
+
+def jsq(value):
+    """Quote a value for a JavaScript string context (json.dumps output)."""
+    return _json.dumps(str(value))
+
+_SAFE_WORD_RE = _re.compile(r"^[A-Za-z0-9 .,_:@%()\[\]{}+=~^!?#*&'/-]{0,256}$")
+_SAFE_DORK_RE = _re.compile(r'^[A-Za-z0-9 .,_:@%()+~^!?#*&/\'\"-]{0,512}$')
+_SAFE_URL_RE = _re.compile(r"^https?://[A-Za-z0-9._~:\[\]/%?=&+-]{1,512}$")
+_SAFE_HOSTPORT_RE = _re.compile(r"^[A-Za-z0-9._-]+(:\d{1,5})?$")
+_SAFE_PATH_RE = _re.compile(r"^[A-Za-z0-9._~/%?=&+-]{0,256}$")
+
+def safe_word(value):
+    """A single word/URL-ish token: no quotes, backticks, $, |, ;, <, >, newline."""
+    return bool(_SAFE_WORD_RE.match(str(value)))
+
+def safe_dork(value):
+    """A search-engine dork: printable, quotes allowed, no shell metacharacters."""
+    return bool(_SAFE_DORK_RE.match(str(value)))
+
+def safe_target(value):
+    """An attack/inspect/abduct target: http(s) URL syntax only."""
+    return bool(_SAFE_URL_RE.match(str(value)))
+
+def safe_hostport(value):
+    """A host[:port] (blackhole peers, sync sources)."""
+    return bool(_SAFE_HOSTPORT_RE.match(str(value)))
+
+def safe_int(value, lo=1, hi=100000):
+    try:
+        return lo <= int(str(value)) <= hi
+    except (TypeError, ValueError):
+        return False
+
+# per-parameter validators. Anything listed here is checked before use; a
+# value that fails is DROPPED (never passed to a command or a page).
+PARAM_VALIDATORS = {
+    "target": safe_target, "wargames_target": safe_target, "link_url": safe_target,
+    "path": lambda v: bool(_SAFE_PATH_RE.match(str(v))) and ".." not in str(v),
+    "rounds": lambda v: safe_int(v), "supply_botnet": lambda v: safe_int(v),
+    "blackhole": safe_hostport, "dork": safe_dork, "s_engine": safe_word,
+    "exclude_engines": safe_word, "filter": safe_word,
+    "globalnet_deckey": safe_word, "profile_nick": safe_word, "grid_nick": safe_word,
+    "grid_contact": safe_word, "rproxy": safe_hostport, "ruseragent": safe_word,
+    "rreferer": safe_word, "rhost": safe_word, "rtimeout": lambda v: safe_int(v, 1, 600),
+    "rretries": lambda v: safe_int(v, 0, 100), "rdelay": lambda v: safe_int(v, 0, 600),
+    "rthreads": lambda v: safe_int(v, 1, 5000),
+    "key": safe_word,
+}
+_PARAM_SOURCE_SUFFIX = "_source"
+
+def validate_params(params):
+    """Drop every value that fails its validator; return the cleaned dict.
+
+    This is the single choke point that keeps request values out of shell
+    commands (C1/C2): a target/proxy/UA/dork carrying quotes, `$()`, backticks,
+    `|`, `;` or a newline never reaches a command template.
+    """
+    clean = {}
+    for key, value in (params or {}).items():
+        if key.endswith(_PARAM_SOURCE_SUFFIX):
+            check = safe_hostport
+        else:
+            check = PARAM_VALIDATORS.get(key)
+        if check is not None and not check(value):
+            logging.getLogger("ufonet.webgui").warning(
+                "Dropping unsafe GUI parameter %s=%r", key, str(value)[:80])
+            continue
+        clean[key] = value
+    return clean
+
+def safe_static_path(page):
+    """Resolve a GUI static path under core/ or return None (H4/C3 traversal)."""
+    try:
+        root = os.path.realpath("core")
+        target = os.path.realpath(os.path.join("core", page[1:]))
+    except (OSError, ValueError, IndexError):
+        return None
+    if target != root and not target.startswith(root + os.sep):
+        return None
+    return target
+
 host = "0.0.0.0"
 port = 9999
 
 class ClientThread(threading.Thread):
-    def __init__(self, ip, port, socket, token="", limiter=None):
+    def __init__(self, ip, port, socket, token="", limiter=None, auth=None):
         threading.Thread.__init__(self)
         self.ip = ip
         self.port = port
         self.socket = socket
         self.pages = Pages()
+        self.auth = auth
         # When the operator sets --gui-token, the web interface -- which can
         # run commands from a request -- requires it. Over I2P/Tor the port is
         # reachable by whoever learns the destination, so an unauthenticated
@@ -86,12 +179,33 @@ class ClientThread(threading.Thread):
                 pass
 
     def _authorized(self, req):
-        """Bearer header or ?token= query parameter (constant-time compare)."""
-        probe = req if isinstance(req, bytes) else req.encode('utf-8', 'replace')
-        if ("Authorization: Bearer " + self.token).encode() in probe:
-            return True
-        if ("token=" + self.token).encode() in probe:
-            return True
+        """Bearer header or ?token= query parameter, EXACT and constant-time.
+
+        H1: this used to be a substring search over the whole raw request, so
+        'Bearer tokX', '?token=tok-extra' and even 'Referer: ...token=tok'
+        authenticated. The value is now extracted from the actual header or
+        query parameter and compared with hmac.compare_digest.
+        """
+        probe = req.decode('latin-1', 'replace') if isinstance(req, bytes) else req
+        for line in probe.split("\r\n"):
+            low = line.lower()
+            if low.startswith("authorization:"):
+                value = line.split(":", 1)[1].strip()
+                if value[:7].lower() == "bearer ":
+                    value = value[7:].strip()
+                if value and hmac.compare_digest(value, self.token):
+                    return True
+        query = probe.split(" ", 2)
+        if len(query) > 1 and "?" in query[1]:
+            for pair in query[1].split("?", 1)[1].split("&"):
+                key, sep, value = pair.partition("=")
+                if sep and key == "token":
+                    try:
+                        value = urllib.parse.unquote(value)
+                    except Exception:
+                        pass
+                    if value and hmac.compare_digest(value, self.token):
+                        return True
         return False
 
     def run(self):
@@ -100,7 +214,22 @@ class ClientThread(threading.Thread):
                        "[AI] Rate limited: too many GUI requests from your address.\n")
             return
         req = self.socket.recv(2048)
-        if self.token and not self._authorized(req):
+        if self.auth is not None and self.auth.password_mode:
+            # interactive auth: captcha + proof-of-work + password (+ 2FA);
+            # GuiAuth.handle returns None to pass, or a response to send.
+            verdict = self.auth.handle(req, str(self.ip))
+            if verdict is not None:
+                try:
+                    self.socket.send(verdict.encode("utf-8"))
+                except (OSError, socket.error, ssl.SSLError):
+                    pass
+                finally:
+                    try:
+                        self.socket.close()
+                    except (OSError, socket.error):
+                        pass
+                return
+        elif self.token and not self._authorized(req):
             # refused BEFORE Pages.get: an unauthenticated request must never
             # reach a page that can set res["run"] (a shell command).
             self._deny("403 Forbidden",
@@ -2467,6 +2596,14 @@ Last update: <font color='"""+ self.blackholes_status_color + """'>"""+ self.bla
                 self.decryptedtext = ""
                 if job_target_dec != "":
                     job_target_dec = "http://" + job_target_dec # set target prefix to http://
+                    if not safe_target(job_target_dec):
+                        # C3: wargames.txt is community-supplied (grider port
+                        # 9992 / a synced blackhole): an unvalidated value used
+                        # to be interpolated into os.system() -> remote exec.
+                        logging.getLogger("ufonet.webgui").warning(
+                            "Refusing wargames job with an unsafe target: %r",
+                            str(job_target_dec)[:80])
+                        job_target_dec = ""
                     try: # read global army supply (json)
                         with open(self.mothership_supplycfg_file) as data_file:
                             data = json.load(data_file)
@@ -4317,18 +4454,10 @@ function runCommandX(cmd,params) {
             path = path[0]
             start = path.find("?")
             if start != -1:
-                if path[start+1:start+7] == "zombie":
-                    params['zombie']=path[start+8:]
-                    return params
-                if path[start+1:start+7] == "target":
-                    params['target']=path[start+8:]
-                    return params
-                if path[start+1:start+10] == "fetchdoll":
-                    params['fetchdoll']=urllib.parse.unquote(path[start+11:])
-                    return params
-                if path[start+1:start+5] == "doll":
-                    params['doll']=urllib.parse.unquote(path[start+6:])
-                    return params
+                # C1/M2: the four special cases below returned the RAW,
+                # unfiltered remainder of the query string and swallowed every
+                # other parameter. Everything now goes through the same loop:
+                # unquote, badkeys, and the PARAM_VALIDATORS choke point.
                 for param in path[start+1:].split("&"):
                     f = param.split("=", 1)
                     if len(f) == 2:
@@ -4463,14 +4592,19 @@ function runCommandX(cmd,params) {
                 pGet = self.buildGetParams(request.decode('utf-8'))
             except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pGet = self.buildGetParams(request)
+            # C1/C2 choke point: every value that will reach a command, a page
+            # or a file must pass its validator first (dangerous values are
+            # dropped with a log line, never passed through).
+            pGet = validate_params(pGet)
         if page.startswith("/js/") or page.startswith("/images/") or page.startswith("/maps/") or page.startswith("/markers/"):
-            if os.path.exists("core/"+page[1:]):
+            _static = safe_static_path(page)  # H4: '../' escapes used to read any file
+            if _static is not None and os.path.isfile(_static):
                  try:
-                     f=open("core/"+page[1:],'r',encoding="utf-8")
+                     f=open(_static,'r',encoding="utf-8")
                      data = f.read()
                      self.pages[page]=data
                  except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
-                     f=open("core/"+page[1:],'rb') # ajax map related
+                     f=open(_static,'rb') # ajax map related
                      data = f.read()
                      self.pages[page]=data
             elif page == "/js/ajax.js":

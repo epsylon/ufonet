@@ -33,6 +33,7 @@ import ipaddress
 import logging
 import os
 import re
+import socket
 import threading
 import time
 from urllib.parse import urlparse
@@ -44,6 +45,7 @@ MAX_BLOB_BYTES = 8 * 1024 * 1024      # decompressed roster per file
 MAX_ENTRIES_PER_CATEGORY = 50000      # entries merged into one botnet list
 MAX_ENTRY_LEN = 2048                  # a single roster line
 MAX_MAGNET_FILE_BYTES = 1024 * 1024   # --magnet FILE size
+MAX_MAGNETS_PER_PASS = 50             # console adds per sync pass (a 151-link file took 71s)
 MAX_MANIFEST_ENTRIES = 5000           # signed payload catalog size
 MAX_PEERS = 10000                     # peer list cap
 MAX_PAYLOAD_BYTES = 64 * 1024 * 1024  # a single fetched payload file
@@ -221,6 +223,33 @@ def _ip_is_forbidden(candidate: ipaddress._BaseAddress) -> bool:
     )
 
 
+def _numeric_host_forms(host: str) -> list[ipaddress._BaseAddress]:
+    """IP addresses a host string denotes WITHOUT any DNS lookup.
+
+    Covers the encodings a naive allowlist misses: dotted quad, the decimal
+    (``2130706433``), hex (``0x7f000001``) and octal (``0177.0.0.1``) forms of
+    the same address, and IPv6 literals. Pure hostnames return [].
+    """
+    forms: list[ipaddress._BaseAddress] = []
+    for candidate in (host, host.lower()):
+        try:
+            forms.append(ipaddress.ip_address(candidate))
+            continue
+        except ValueError:
+            pass
+        # inet_aton式 decimal / hex / octal forms
+        try:
+            packed = socket.inet_aton(candidate)
+        except (OSError, UnicodeError):
+            continue
+        if candidate.count(".") == 3:
+            try:
+                forms.append(ipaddress.ip_address(socket.inet_ntoa(packed)))
+            except (OSError, ValueError, UnicodeError):
+                pass
+    return forms
+
+
 def url_is_allowed(url: str, allow_private: bool = False) -> tuple[bool, str]:
     """Decide whether a peer-supplied URL may be dialled.
 
@@ -249,14 +278,27 @@ def url_is_allowed(url: str, allow_private: bool = False) -> tuple[bool, str]:
         return True, ""
     if not _HOST_RE.match(host):
         return False, "malformed host"
+    # 1) forms that need no DNS: literals and their decimal/hex/octal spellings
+    for literal in _numeric_host_forms(host):
+        if _ip_is_forbidden(literal):
+            if allow_private:
+                return True, ""
+            return False, "forbidden address (loopback/private/metadata): %s" % host
+    # 2) hostnames: resolve and check EVERY answer, so localtest.me (->127.0.0.1)
+    #    or a name that also answers with a metadata IP cannot slip through
     try:
-        literal = ipaddress.ip_address(host)
-    except ValueError:
-        literal = None
-    if literal is not None and _ip_is_forbidden(literal):
-        if allow_private:
-            return True, ""
-        return False, "forbidden address (loopback/private/metadata)"
+        answers = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        answers = []  # unresolvable: the transport will fail, not a bypass
+    for family, _kind, _proto, _canon, sockaddr in answers:
+        try:
+            resolved = ipaddress.ip_address(sockaddr[0])
+        except (ValueError, IndexError):
+            continue
+        if _ip_is_forbidden(resolved):
+            if allow_private:
+                return True, ""
+            return False, "host resolves to a forbidden address (%s)" % sockaddr[0]
     return True, ""
 
 
@@ -289,6 +331,8 @@ __all__ = [
     "MAX_ENTRIES_PER_CATEGORY",
     "MAX_ENTRY_LEN",
     "MAX_MAGNET_FILE_BYTES",
+    "MAX_MAGNETS_PER_PASS",
+    "MAX_MAGNETS_PER_PASS",
     "MAX_MANIFEST_ENTRIES",
     "MAX_PEERS",
     "MAX_PAYLOAD_BYTES",

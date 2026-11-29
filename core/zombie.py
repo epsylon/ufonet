@@ -9,7 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import io, hashlib, re, sys, certifi
+import io, hashlib, re, sys
 import time, threading, random
 from .randomip import RandomIP
 try:
@@ -20,6 +20,23 @@ except ImportError:
         print("\nError importing: pycurl lib. \n\n")
         sys.exit(2)
     import pycurl
+
+def parse_proxy(proxy):
+    """Split a --proxy value into (ip, port); (None, 0) when malformed.
+
+    M3: the inline version raised IndexError on a value without a colon and
+    ValueError on a non-numeric port, killing the zombie's worker thread.
+    """
+    try:
+        proxy_ip = proxy.rsplit(":", 1)[0]
+        if proxy_ip.startswith('http://'):
+            proxy_ip = proxy_ip.replace('http://', '')
+        elif proxy_ip.startswith('https://'):
+            proxy_ip = proxy_ip.replace('https://', '')
+        proxy_port = int(proxy.rsplit(":", 1)[1])
+    except (AttributeError, IndexError, ValueError):
+        return None, 0
+    return proxy_ip, proxy_port
 
 class Zombie: # class representing a zombie
     # constructor: function to construct a zombie 
@@ -108,10 +125,9 @@ class Zombie: # class representing a zombie
                        'Expires: 0'] 
         c.setopt(pycurl.FOLLOWLOCATION, 1) # set follow redirects
         c.setopt(pycurl.MAXREDIRS, 10) # set max redirects
-        c.setopt(pycurl.SSL_VERIFYHOST, 0) # don't verify host
-        c.setopt(pycurl.SSL_VERIFYPEER, 0) # don't verify peer
+        c.setopt(pycurl.SSL_VERIFYHOST, 0) # don't verify host [attack path: spoofed requests against the target]
+        c.setopt(pycurl.SSL_VERIFYPEER, 0) # don't verify peer [same; the old CAINFO line below was dead]
 #       c.setopt(pycurl.SSLVERSION, pycurl.SSLVERSION_SSLv3) # sslv3
-        c.setopt(pycurl.CAINFO, certifi.where()) # black magic
         c.setopt(pycurl.COOKIEFILE, '/dev/null') # black magic
         c.setopt(pycurl.COOKIEJAR, '/dev/null') # black magic
         c.setopt(pycurl.FRESH_CONNECT, 1) # important: no cache!
@@ -144,19 +160,16 @@ class Zombie: # class representing a zombie
         else:
             c.setopt(pycurl.REFERER, self.ufo.referer)
         if options.proxy: # set proxy
-            proxy = options.proxy
-            sep = ":"
-            proxy_ip = proxy.rsplit(sep, 1)[0]
-            if proxy_ip.startswith('http://'):
-                proxy_ip = proxy_ip.replace('http://', '')
-            elif proxy_ip.startswith('https://'):
-                proxy_ip = proxy_ip.replace('https://', '')
-            proxy_port = proxy.rsplit(sep, 1)[1]
-            if proxy_ip == '127.0.0.1': # working by using 'localhost' as http proxy (ex: privoxy)
-                proxy_ip = 'localhost'
-            c.setopt(pycurl.PROXY, proxy_ip)
-            if proxy_port:
-                c.setopt(pycurl.PROXYPORT, int(proxy_port))
+            proxy_ip, proxy_port = parse_proxy(options.proxy)
+            if proxy_ip is None: # M3: 'no-colon' / 'host:notaport' used to kill the thread
+                if options.verbose:
+                    print("[Info] [Zombies] Malformed --proxy: '" + str(options.proxy) + "' -> [ignoring!]")
+            else:
+                if proxy_ip == '127.0.0.1': # working by using 'localhost' as http proxy (ex: privoxy)
+                    proxy_ip = 'localhost'
+                c.setopt(pycurl.PROXY, proxy_ip)
+                if proxy_port:
+                    c.setopt(pycurl.PROXYPORT, proxy_port)
         else:
             c.setopt(pycurl.PROXY, '')
         if options.timeout: # set timeout

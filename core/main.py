@@ -19,7 +19,7 @@ try:
     from .crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, decrypt as _crypto_decrypt
 except ImportError:
     from core._ensure import ensure
-    if ensure('Cryptodome.Cipher', 'pycryptodomex') is None:
+    if ensure('Crypto.Cipher', 'pycryptodome') is None:
         print("\n[Error] Something wrong with -crypto- libs... Aborting!\n")
         sys.exit()
     from .crypto import hmac_sha1 as _crypto_hmac_sha1, derive_keys as _crypto_derive_keys, decrypt as _crypto_decrypt
@@ -680,8 +680,8 @@ class UFONet(object):
             if euid != 0:
                 print("[Info] [AI] [Control] [UFOSCAN] (--xray) not started as root...\n")
                 try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
+                    args = ['sudo', sys.executable] + sys.argv
+                    os.execvpe('sudo', args, os.environ)
                 except:
                     pass # keep running
             else:
@@ -754,8 +754,8 @@ class UFONet(object):
                 if euid != 0:
                     print("[Info] [AI] [Control] [" + _label + "] (--" + _flag + ") not started as root...\n")
                     try:
-                        args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                        os.execlpe('sudo', *args)
+                        args = ['sudo', sys.executable] + sys.argv
+                        os.execvpe('sudo', args, os.environ)
                     except Exception: # was: bare except; keep running, but the weapon will fail
                         pass
 
@@ -852,8 +852,8 @@ class UFONet(object):
                 if self.checkeuid() != 0:
                     print("[Info] [AI] [Control] [" + _label + "] (--" + _flag + ") not started as root...\n")
                     try:
-                        args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                        os.execlpe('sudo', *args)
+                        args = ['sudo', sys.executable] + sys.argv
+                        os.execvpe('sudo', args, os.environ)
                     except:
                         pass
         _v2_raw_files = {
@@ -871,10 +871,10 @@ class UFONet(object):
             if _val and _attack_target:
                 try:
                     _rounds = int(_val)
-                except Exception:
+                except (TypeError, ValueError):
                     _rounds = 101
                 if _rounds < 1:
-                    _rounds = 101
+                    continue  # '--memcached 0' means OFF (was: silently 101 rounds)
                 _file = _v2_raw_files.get(_flag)
                 if _file and not _has_real(_file):
                     _mods_skipped.append(_flag)
@@ -942,10 +942,10 @@ class UFONet(object):
                 continue
             try:
                 _rounds = int(_val)
-            except Exception:
+            except (TypeError, ValueError):
                 _rounds = 101
             if _rounds < 1:
-                _rounds = 101
+                continue  # '--loic 0' means OFF (was: silently 101 rounds)
             if not _legacy_fired:
                 if not _banner_shown:
                     self.banner()
@@ -1666,8 +1666,8 @@ class UFONet(object):
             if euid != 0:
                 print("\n[Info] [AI] [Control] [DEPLOY] (--deploy) not started as root...\n")
                 try:
-                    args = ['sudo', sys.executable] + sys.argv + [os.environ]
-                    os.execlpe('sudo', *args)
+                    args = ['sudo', sys.executable] + sys.argv
+                    os.execvpe('sudo', args, os.environ)
                 except:
                     pass
             try:
@@ -1966,14 +1966,23 @@ class UFONet(object):
         _agent_dir = getattr(options, 'deploy_agent', None)
         if _agent_dir:
             _manifest_file = getattr(options, 'manifest', None) or os.path.join(_agent_dir, MANIFEST_NAME)
-            _key = getattr(options, 'manifest_key', None) or self.crypto_key
+            # F9: the default key (settings.crypto_key) is public in this repo,
+            # so a manifest signed with it proves nothing. Require an explicit
+            # key (flag or UFONET_MANIFEST_KEY) unless the operator opts out.
+            _key = getattr(options, 'manifest_key', None) or os.environ.get('UFONET_MANIFEST_KEY') or ''
+            if not _key and not getattr(options, 'force_redeploy', False):
+                print("[Error] [AI] [P2P] --deploy-agent needs an explicit --manifest-key (the built-in key is public and forgeable).")
+                print("[Error] [AI] [P2P] Generate one: python3 -c 'import secrets;print(secrets.token_urlsafe(32))' and share it with your peers.\n")
+                return
+            _key = _key or self.crypto_key
             _manifest, _signature = load_manifest(_manifest_file)
             if not _manifest:
                 print("[Error] [AI] [P2P] No readable manifest at: '"+str(_manifest_file)+"' -> [Aborting agent pass!]\n")
             elif not verify_manifest(_manifest, _key, _signature):
                 print("[Error] [AI] [P2P] Manifest signature check FAILED -> refusing to deploy anything\n")
             else:
-                _report = redeploy(_agent_dir, _manifest, _key, signature=_signature)
+                _report = redeploy(_agent_dir, _manifest, _key, signature=_signature,
+                                   force=bool(getattr(options, 'force_redeploy', False)))
                 if _report.get('ok'):
                     print("[Info] [AI] [P2P] Agent redeploy: "+str(_report.get('verified', 0))+" payload(s) verified and installed into: '"+_agent_dir+"'\n")
                 else:
@@ -5075,6 +5084,9 @@ class UFONet(object):
         # extract zombies from file [I/O delegated to core.roster; same messages]
         options = self.options
         path = options.test or self.zombies_file
+        if options.test and not self._is_botnet_list(options.test):
+            print("\n[Error] [AI] [Control] -t only accepts botnet/*.txt files -> [Aborting!]\n")
+            return
         try:
             with open(path):
                 pass
@@ -5095,6 +5107,19 @@ class UFONet(object):
                 print("\n[Error] [AI] You haven't [Zombies] to be extracted from: 'botnet/zombies.txt' -> [Aborting!]\n")
             return
         return zombies
+
+    def _is_botnet_list(self, path):
+        """True when *path* is one of our own botnet/*.txt files.
+
+        H4: -t/--test-all used to accept any path and later REWROTE it, so
+        '-t /etc/passwd' both read and replaced arbitrary files. A bare
+        basename inside botnet/ is the only accepted form now.
+        """
+        if not isinstance(path, str) or path != os.path.basename(path):
+            return False
+        if path.startswith('.') or '/' in path or '\\' in path:
+            return False
+        return path.lower().endswith('.txt')
 
     def extract_target_list(self):
         options = self.options
@@ -5129,6 +5154,9 @@ class UFONet(object):
         if options.test or options.testall: # re-write list only with zombies ready
             if not options.test:
                 options.test = self.zombies_file
+            if not self._is_botnet_list(options.test):  # H4: never rewrite an operator path
+                print("[Error] [AI] [Zombies] Refusing to write '" + str(options.test) + "' (not a botnet/*.txt file)\n")
+                return
             if _roster.write_entries(options.test, zombies_ready) < 0:
                 print("[Error] [AI] [Zombies] Could not re-write: '" + str(options.test) + "' -> [Aborting!]\n")
         if options.search or options.dorks or options.autosearch or options.download or options.download_nodes: # append only new zombies to list (dorking supported)
@@ -5453,9 +5481,10 @@ class UFONet(object):
 
     def remove_discarded_zombies(self, f, d, discarded, disc_zombies):
         m = []
+        _dead = set(str(z).strip() for z in (discarded or []))  # discardzombies carries bare URLs
         for zombie in d:
-           if zombie not in discarded == True:
-               m.append(zombie) # save it
+           if str(zombie).strip() not in _dead:  # was: `zombie not in discarded == True`
+               m.append(zombie) # save it          # (chained comparison: ALWAYS False -> wiped the whole roster)
            else:
                disc_zombies = disc_zombies + 1
         if not m:
