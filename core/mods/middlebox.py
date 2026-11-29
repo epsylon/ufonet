@@ -34,13 +34,9 @@ FORBIDDEN_HTTP_REQ = (
 def censorshipize(target_ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(middlebox_file)
-        if _empty:
-            print("[Error] [AI] [CENSORSHIP] botnet/middlebox.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("CENSORSHIP", middlebox_file, kind="middlebox")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("CENSORSHIP", middlebox_file, kind="middlebox")
+        if not _usable:
             return
         for x in range(int(rounds)):
             n += 1

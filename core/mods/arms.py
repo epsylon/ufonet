@@ -26,13 +26,9 @@ arms_file = "botnet/arms.txt"
 def polishize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(arms_file)
-        if _empty:
-            print("[Error] [AI] [POLISH] botnet/arms.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("POLISH", arms_file, kind="arms")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("POLISH", arms_file, kind="arms")
+        if not _usable:
             return
         payload = b'\x00\x14\x00\x01\x00\x03'
         for x in range(int(rounds)):

@@ -26,13 +26,9 @@ qotd_file = "botnet/qotd.txt"
 def oraclize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(qotd_file)
-        if _empty:
-            print("[Error] [AI] [ORACLE] botnet/qotd.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("ORACLE", qotd_file, kind="qotd")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("ORACLE", qotd_file, kind="qotd")
+        if not _usable:
             return
         payload = b'\x00'
         for x in range(int(rounds)):

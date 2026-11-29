@@ -26,13 +26,9 @@ coap_file = "botnet/coap.txt"
 def nebulize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(coap_file)
-        if _empty:
-            print("[Error] [AI] [NEBULA] botnet/coap.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("NEBULA", coap_file, kind="coap")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("NEBULA", coap_file, kind="coap")
+        if not _usable:
             return
         payload = (b'\x40\x01\x12\x34'
                    b'\xbb' + b'.well-known'

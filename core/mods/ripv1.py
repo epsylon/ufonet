@@ -26,13 +26,9 @@ ripv1_file = "botnet/ripv1.txt"
 def halcyonize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(ripv1_file)
-        if _empty:
-            print("[Error] [AI] [HALCYON] botnet/ripv1.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("HALCYON", ripv1_file, kind="ripv1")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("HALCYON", ripv1_file, kind="ripv1")
+        if not _usable:
             return
         payload = (b'\x01\x01\x00\x00'
                    b'\x00\x00\x00\x00'

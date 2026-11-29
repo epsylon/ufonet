@@ -13,6 +13,7 @@ import sys, socket, select, os, time, re, subprocess
 from urllib.parse import urlparse
 
 # UFONet TCP Starvation (NUKE)
+from core.net import target_host_port
 def connect(ip, port):
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.setblocking(0)
@@ -68,12 +69,9 @@ def nukeize(ip, port, rounds):
 class NUKE(object):
     def attacking(self, target, rounds):
         print("[Info] [AI] TCP Starvation (NUKE) is ready to fire: [" , rounds, "nukes ]")
-        if target.startswith('http://'):
-            target = target.replace('http://','')
-            port = 80
-        elif target.startswith('https://'):
-            target = target.replace('https://','')
-            port = 443
+        # scheme/path/userinfo stripped and the port defaulted here, so a
+        # bare 'host:port' works instead of dying on UnboundLocalError
+        target, port = target_host_port(target)
         try:
             ip = socket.gethostbyname(target)
         except (OSError, socket.error):

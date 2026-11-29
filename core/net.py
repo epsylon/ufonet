@@ -154,6 +154,39 @@ def split_host_port(entry: str) -> tuple[str | None, str | None]:
     return host, port
 
 
+def target_host_port(target: str, default: int = 80) -> tuple[str | None, int]:
+    """Strip a scheme, path and userinfo and return ``(host, port)``.
+
+    Every weapon's ``attacking()`` used to open by hand with
+
+        if target.startswith('http://'): ...; port = 80
+        elif target.startswith('https://'): ...; port = 443
+
+    which sets the port *only* inside those branches. A bare ``host:port`` --
+    the natural form for ``-a`` and the one ``-m`` feeds the weapons -- left
+    ``port``/``sport`` unbound, and the weapon died with ``UnboundLocalError``
+    before building a single packet. ``host:port`` also never worked, because
+    the host was handed straight to ``gethostbyname()``.
+
+    ``default`` is the port a target without one and without a scheme gets;
+    ``https://`` means 443. Returns ``(None, default)`` for junk.
+    """
+    scheme = ""
+    if isinstance(target, str) and "://" in target:
+        scheme = target.split("://", 1)[0].lower()
+    host, port_text = split_host_port(target)
+    if host is None:
+        return None, default
+    if port_text is None:
+        port = 443 if scheme == "https" else default
+    else:
+        try:
+            port = int(port_text)
+        except ValueError:
+            port = default
+    return host, port
+
+
 def is_i2p_entry(entry: str) -> bool:
     """True when a full entry (scheme, userinfo, path, port) targets ``.i2p``.
 

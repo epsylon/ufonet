@@ -69,9 +69,10 @@ def getbulkize(target, rounds):
             ip = target
     n = 0
     try:
-        with open(snmp_file) as f:
-            snmp_d = f.read().splitlines()
-        f.close()
+        from core._botnet import roster_for
+        snmp_d, _usable = roster_for("GETBULK", snmp_file, kind="snmp")
+        if not _usable: # a missing file used to crash the thread
+            return
         for x in range(0, int(rounds)):
             try:
                 n = n + 1

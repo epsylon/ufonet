@@ -127,3 +127,35 @@ ARMY layers were never exercised and the target URL was only ever a bare host.
 
 Regression test: `test/army_layers/test.py` (ARMY layers with a placeholder roster,
 a real roster reaching `send_aliens()` as a flat list, and the URL round-trip).
+
+## Placeholder rosters (implemented)
+
+Every `botnet/*.txt` ships a `<TBD:...>` marker and `core/_botnet.py` refuses to
+attack with a placeholder roster. What was missing was the *reply*: the operator
+learned that something was skipped, never what to put in the file. Each roster
+used to behave three different ways for "unusable" — `open()` crashing on a
+missing file (`monlist`, `tachyon`, `getbulk`, and the `smurf`/`fraggle` base
+stations), a silent skip for an empty file, and a skip with no hint for the
+placeholder case.
+
+Now one primitive, `roster_for(label, path, kind)`, does it for all of them:
+
+* it returns `(entries, usable)`, never raises, and treats missing / empty /
+  placeholder-only as the same "not usable" case;
+* it prints the roster's own marker ("each line is a UDP/161 reflector with
+  community 'public'") plus its `GUIDANCE` entry ("Scan UDP/161 in your
+  authorized scope ... Dorking will NOT find these");
+* the web layers (`zombies`/`aliens`/`droids`/`rpcs`/`ucavs`) get the
+  open-redirect kind, so a placeholder army now names the dorking command;
+* `guidance_for`/`PLACEHOLDER_MARKERS` keep the per-file ("what a line is") and
+  per-kind ("how to collect it") halves together.
+
+Weapons converted to the guarded loader: the 15 reflector weapons that already
+warned, plus `monlist` (ntp), `tachyon` (dns), `getbulk` (snmp) and the
+`smurf`/`fraggle` base stations — the last five used to read the file with a
+bare `open()`, so a missing roster crashed their thread.
+
+Coverage: `test/botnet_placeholders` checks `roster_for` against a missing, an
+empty, a placeholder-only and a mixed roster, that the guidance names both what a
+line is and how to collect it, that every kind a weapon passes has a `GUIDANCE`
+entry, and that every shipped roster has a marker.

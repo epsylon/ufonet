@@ -26,13 +26,9 @@ wsdisco_file = "botnet/wsdisco.txt"
 def sonarize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(wsdisco_file)
-        if _empty:
-            print("[Error] [AI] [SONAR] botnet/wsdisco.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("SONAR", wsdisco_file, kind="wsdisco")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("SONAR", wsdisco_file, kind="wsdisco")
+        if not _usable:
             return
         for x in range(int(rounds)):
             n += 1

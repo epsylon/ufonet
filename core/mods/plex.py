@@ -26,13 +26,9 @@ plex_file = "botnet/plex.txt"
 def reelize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(plex_file)
-        if _empty:
-            print("[Error] [AI] [REEL] botnet/plex.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("REEL", plex_file, kind="plex")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("REEL", plex_file, kind="plex")
+        if not _usable:
             return
         payload = b'M-SEARCH * HTTP/1.1\r\n\r\n'
         for x in range(int(rounds)):

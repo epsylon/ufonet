@@ -26,13 +26,9 @@ chargen_file = "botnet/chargen.txt"
 def fountainize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(chargen_file)
-        if _empty:
-            print("[Error] [AI] [FOUNTAIN] botnet/chargen.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("FOUNTAIN", chargen_file, kind="chargen")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("FOUNTAIN", chargen_file, kind="chargen")
+        if not _usable:
             return
         payload = b'\x00'
         for x in range(int(rounds)):

@@ -21,6 +21,7 @@ except ImportError:
     from scapy.all import *
 
 # UFONet TCP SYN Reflector (SPRAY)
+from core.net import target_host_port
 def randInt():
     x = random.randint(1,65535) # TCP ports
     return x
@@ -96,12 +97,9 @@ def sprayize(ip, sport, rounds):
 class SPRAY(object):
     def attacking(self, target, rounds):
         print(("[Info] [AI] TCP SYN Reflector (SPRAY) is redirecting: [ " + str(rounds)+ " base stations ]"))
-        if target.startswith('http://'):
-            target = target.replace('http://','')
-            sport = 80
-        elif target.startswith('https://'):
-            target = target.replace('https://','')
-            sport = 443
+        # scheme/path/userinfo stripped and the port defaulted here, so a
+        # bare 'host:port' works instead of dying on UnboundLocalError
+        target, sport = target_host_port(target)
         try:
             ip = socket.gethostbyname(target)
         except (OSError, socket.error, ssl.SSLError):

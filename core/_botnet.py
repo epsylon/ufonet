@@ -70,4 +70,93 @@ GUIDANCE = {
 }
 
 def warn_placeholders(label, file_path, kind="reflector"):
-    print("[Info] [AI] [" + label + "] No real entries in botnet/" + os.path.basename(file_path) + " -> [Skipping]")
+    """Say a roster is unusable AND how to fill it.
+
+    The kind is the key into GUIDANCE; without that the operator only learns
+    that something was skipped, not that e.g. a UDP/161 reflector has to be
+    scanned and cannot be dorked for. The roster's own '<TBD:...>' marker is
+    echoed when there is one, because that is what the file itself asks for.
+    """
+    name = os.path.basename(file_path)
+    print("[Info] [AI] [" + label + "] No real entries in botnet/" + name + " -> [Skipping]")
+    hint = guidance_for(name, kind)
+    if hint:
+        print("[Info] [AI] [" + label + "] To fill botnet/" + name + ": " + hint)
+
+
+# what each roster wants on every line, so a hint can name it
+PLACEHOLDER_MARKERS = {
+    "zombies.txt": "an open-redirect vector (page.php?url=...) found by dorking",
+    "aliens.txt": "a POST-accepting open redirect",
+    "droids.txt": "a validator-style open redirect (validator?uri=...)",
+    "rpcs.txt": "a site exposing xmlrpc.php with pingback.ping",
+    "ucavs.txt": "a url-checker service (an external reachability prober)",
+    "humans.txt": "a candidate open redirect to test and promote",
+    "dorks.txt": "a dork per line: 'page.php?url='",
+    "dns.txt": "an open DNS resolver (1.1.1.1, 8.8.8.8, or one in your scope)",
+    "ntp.txt": "an NTP server answering monlist/readvar (pool.ntp.org, or one in your scope)",
+    "snmp.txt": "a UDP/161 reflector with community 'public'",
+    "memcached.txt": "a UDP/11211 reflector answering 'stats'",
+    "cldap.txt": "a UDP/389 CLDAP reflector (Active Directory)",
+    "ssdp.txt": "a UDP/1900 UPnP reflector (router, camera)",
+    "chargen.txt": "a UDP/19 chargen reflector (rare today)",
+    "qotd.txt": "a UDP/17 quote-of-the-day reflector (rare today)",
+    "tftp.txt": "a UDP/69 TFTP reflector",
+    "wsdisco.txt": "a UDP/3702 WS-Discovery reflector (printer, camera)",
+    "coap.txt": "a UDP/5683 CoAP reflector (IoT)",
+    "mssql.txt": "a UDP/1434 SQL Server browser reflector",
+    "arms.txt": "a UDP/3283 Apple Remote Desktop reflector",
+    "plex.txt": "a UDP/32414 Plex GDM reflector",
+    "netbios.txt": "a UDP/137 NetBIOS name service reflector",
+    "ripv1.txt": "a UDP/520 RIP v1 reflector (legacy router)",
+    "middlebox.txt": "a TCP/80 middlebox endpoint you can probe",
+}
+
+
+def guidance_for(name, kind):
+    """The actionable text for one roster: its GUIDANCE entry plus its marker."""
+    parts = []
+    marker = PLACEHOLDER_MARKERS.get(os.path.basename(name))
+    if marker:
+        parts.append("each line is " + marker)
+    text = GUIDANCE.get(kind)
+    if text:
+        parts.append(text)
+    if kind == "open-redirect" and not text:
+        parts.append("start with: ./ufonet -s 'page.php?url='  (or --auto-search)")
+    return " -- ".join(parts)
+
+
+def roster_for(label, path, kind="reflector", quiet=False):
+    """Load one roster and tell the operator how to fill it when it is unusable.
+
+    Returns ``(entries, usable)``. A missing file, an empty file and a roster
+    that is nothing but '<TBD:...>' placeholders are all reported with the same
+    actionable hint, instead of the three different behaviours they had before
+    (``open()`` crashing on a missing file, a silent skip for an empty one, and
+    a skip with no hint for the placeholder case).
+    """
+    name = os.path.basename(path)
+    if not os.path.exists(path):
+        if not quiet:
+            print("[Info] [AI] [" + label + "] botnet/" + name + " is missing -> [Skipping]")
+            hint = guidance_for(name, kind)
+            if hint:
+                print("[Info] [AI] [" + label + "] To fill botnet/" + name + ": " + hint)
+        return [], False
+    entries, empty, all_placeholder = load_botnet_file(path)
+    if empty:
+        if not quiet:
+            print("[Info] [AI] [" + label + "] botnet/" + name + " is empty -> [Skipping]")
+            hint = guidance_for(name, kind)
+            if hint:
+                print("[Info] [AI] [" + label + "] To fill botnet/" + name + ": " + hint)
+        return [], False
+    if all_placeholder:
+        warn_placeholders(label, path, kind=kind)
+        return [], False
+    real = [e for e in entries if not is_placeholder(e)]
+    if not real:
+        warn_placeholders(label, path, kind=kind)
+        return [], False
+    return real, True

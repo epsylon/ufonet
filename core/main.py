@@ -5493,6 +5493,23 @@ class UFONet(object):
         else:
             print("[Info] [AI] [Control] ALL checked [Zombies] are ONLINE! -> [Exiting!]\n")
 
+    def _hint_web_roster(self, path, label):
+        """Tell the operator how to fill a web roster that is still placeholders.
+
+        The web layers (zombies/aliens/droids/rpcs/ucavs) are the only ones a
+        REFUSED roster leaves the operator guessing about: they are filled by
+        dorking, which is the one thing the placeholder text does not say.
+        """
+        from core._botnet import load_botnet_file, guidance_for
+        entries, empty, all_placeholder = load_botnet_file(path)
+        if empty or not entries or not all_placeholder:
+            return
+        name = os.path.basename(path)
+        print("[Info] [AI] [" + label + "] botnet/" + name + " still holds placeholders only -> [Skipping]")
+        hint = guidance_for(path, "open-redirect")
+        if hint:
+            print("[Info] [AI] [" + label + "] To fill botnet/" + name + ": " + hint)
+
     def send_extra_zombies(self):
         from core._botnet import is_placeholder as _is_ph
         def _real(lst):
@@ -5511,6 +5528,8 @@ class UFONet(object):
                 # nothing was launched for this layer, so nothing will ever clear
                 # the round lock: injection() would wait for the [ARMY] forever
                 self.extra_zombies_lock = False
+                # say how to fill it instead of just "not any invoked"
+                self._hint_web_roster(self.aliens_file, "ALIENS")
             else:
                 self.total_aliens = len(aliens)
                 # the extra [...] wrapped the roster, so send_aliens() iterated
@@ -5529,6 +5548,8 @@ class UFONet(object):
                 # nothing was launched for this layer, so nothing will ever clear
                 # the round lock: injection() would wait for the [ARMY] forever
                 self.extra_zombies_lock = False
+                # say how to fill it instead of just "not any invoked"
+                self._hint_web_roster(self.droids_file, "DROIDS")
             else:
                 self.total_droids = len(droids)
                 # the extra [...] wrapped the roster, so send_droids() iterated
@@ -5547,6 +5568,8 @@ class UFONet(object):
                 # nothing was launched for this layer, so nothing will ever clear
                 # the round lock: injection() would wait for the [ARMY] forever
                 self.extra_zombies_lock = False
+                # say how to fill it instead of just "not any invoked"
+                self._hint_web_roster(self.rpcs_file, "X-RPCs")
             else:
                 self.total_rpcs = len(rpcs)
                 # the extra [...] wrapped the roster, so send_rpcs() iterated
@@ -5565,6 +5588,8 @@ class UFONet(object):
                 # nothing was launched for this layer, so nothing will ever clear
                 # the round lock: injection() would wait for the [ARMY] forever
                 self.extra_zombies_lock = False
+                # say how to fill it instead of just "not any invoked"
+                self._hint_web_roster(self.ucavs_file, "UCAVs")
             else:
                 self.total_ucavs = len(ucavs)
                 # the extra [...] wrapped the roster, so send_ucavs() iterated
