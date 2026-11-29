@@ -32,7 +32,7 @@ START=$(date +%s)
 for d in "$TEST_DIR"/*/; do
     name="$(basename "$d")"
     case "$name" in
-        results|_lib|fixtures) continue ;;
+        results|_lib|fixtures|__pycache__) continue ;;  # __pycache__ is not a test dir
     esac
     script=""
     if [ -f "$d/test.py" ]; then script="python3 $d/test.py"; fi

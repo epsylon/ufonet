@@ -273,6 +273,29 @@ class ClientThread(threading.Thread):
         if "run" in res and len(res["run"]):
             subprocess.Popen(res["run"], shell=True)
 
+    def _filter_rewrite(self, path, kept, original):
+        """Write back a filtered list; never empty a non-empty data file.
+
+        M2: the filter handlers used to open the file with "w" before parsing,
+        so a wrong key or a missing parameter (or a crash mid-loop) left an
+        EMPTY links/grid/streams/wargames file behind. The rewrite now happens
+        after parsing, and a filter that would keep nothing refuses to write.
+        Returns True when the file was written.
+        """
+        kept = [line for line in (kept or []) if line is not None]
+        if not kept and original:
+            LOG.warning("filter for %s kept 0 of %d lines -> leaving the file untouched",
+                        path, len(original))
+            return False
+        try:
+            with open(path, "w") as handle:
+                for line in kept:
+                    handle.write(line + os.linesep)
+        except OSError as exc:
+            LOG.warning("could not rewrite %s (%s)", path, type(exc).__name__)
+            return False
+        return True
+
 class Pages():
     def file_len(self, fn):
         with open(fn) as f:
@@ -5513,8 +5536,8 @@ function runCommandX(cmd,params) {
                 wargames_items=[]
                 with open(self.wargames_file) as f:
                     ls = f.read().splitlines()
-                f.close()
-                f = open(self.wargames_file,"w")
+                _original_wargames = list(ls)
+                _wargames_out = []
                 for j in ls:
                     if wargames_msg_sep in j:
                         m = j.split(wargames_msg_sep)
@@ -5571,8 +5594,8 @@ function runCommandX(cmd,params) {
                         wargames_estimated = self.encryptedtext
                     self.encryptedtext = "" # clean encryptedtext buffer  
                     l = str(wargames_creation) + wargames_msg_sep + str(wargames_target) + wargames_msg_sep + str(wargames_estimated)
-                    f.write(l + os.linesep)
-                f.close()
+                    _wargames_out.append(l)
+                self._filter_rewrite(self.wargames_file, _wargames_out, _original_wargames)
             except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_job_filter_update":
@@ -5593,8 +5616,8 @@ function runCommandX(cmd,params) {
                 links_items=[]
                 with open(self.links_file) as f:
                     ls = f.read().splitlines()
-                f.close()
-                f = open(self.links_file,"w")
+                _original_links = list(ls)
+                _links_out = []
                 for j in ls:
                     if links_msg_sep in j:
                         m = j.split(links_msg_sep)
@@ -5655,8 +5678,8 @@ function runCommandX(cmd,params) {
                         link_topic = nodec_text
                     self.encryptedtext = "" # clean encryptedtext buffer 
                     l = str(link_creation) + links_msg_sep + str(link_url) + links_msg_sep + str(link_topic)
-                    f.write(l + os.linesep)
-                f.close()
+                    _links_out.append(l)
+                self._filter_rewrite(self.links_file, _links_out, _original_links)
             except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_link_filter_update":
@@ -5677,8 +5700,8 @@ function runCommandX(cmd,params) {
                 streams_items=[]
                 with open(self.streams_file) as f:
                     ls = f.read().splitlines()
-                f.close()
-                f = open(self.streams_file,"w")
+                _original_streams = list(ls)
+                _streams_out = []
                 for j in ls:
                     if streams_msg_sep in j:
                         m = j.split(streams_msg_sep)
@@ -5739,8 +5762,8 @@ function runCommandX(cmd,params) {
                         stream_topic = nodec_text
                     self.encryptedtext = "" # clean encryptedtext buffer 
                     l = str(stream_creation) + streams_msg_sep + str(stream_url) + streams_msg_sep + str(stream_topic)
-                    f.write(l + os.linesep)
-                f.close()
+                    _streams_out.append(l)
+                self._filter_rewrite(self.streams_file, _streams_out, _original_streams)
             except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_stream_filter_update":
@@ -5761,8 +5784,8 @@ function runCommandX(cmd,params) {
                 globalnet_items=[]
                 with open(self.globalnet_file) as f:
                     ls = f.read().splitlines()
-                f.close()
-                f = open(self.globalnet_file,"w")
+                _original_globalnet = list(ls)
+                _globalnet_out = []
                 for j in ls:
                     if globalnet_msg_sep in j:
                         m = j.split(globalnet_msg_sep)
@@ -5835,8 +5858,8 @@ function runCommandX(cmd,params) {
                         globalnet_ip = nodec_text
                     self.encryptedtext = "" # clean encryptedtext buffer 
                     l = str(globalnet_owner) + globalnet_msg_sep + str(globalnet_comment) + globalnet_msg_sep + str(globalnet_warp) + globalnet_msg_sep + str(globalnet_ip)
-                    f.write(l + os.linesep)
-                f.close()
+                    _globalnet_out.append(l)
+                self._filter_rewrite(self.globalnet_file, _globalnet_out, _original_globalnet)
             except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_globalnet_filter_update":
@@ -5857,9 +5880,9 @@ function runCommandX(cmd,params) {
             try:
                 grid_items=[]
                 with open(self.grid_file) as f:
-                    ls = f.read().splitlines() 
-                f.close()
-                f = open(self.grid_file,"w")
+                    ls = f.read().splitlines()
+                _original_grid = list(ls)
+                _grid_out = []
                 for j in ls:
                     if grid_msg_sep in j:
                         version = j.count(grid_msg_sep) # check UFONet stream version (10->0.9|11->1.0|12->1.1|13->1.2)
@@ -6540,8 +6563,8 @@ function runCommandX(cmd,params) {
                     self.encryptedtext = "" # clean encryptedtext buffer
                     grid_id = str(i[26]) # id (plain id)
                     l = str(grid_nickname) + "#?#" + str(grid_ranking) + "#?#" + str(grid_totalchargo) + "#?#" + str(grid_dorking) + "#?#" + str(grid_transferred) + "#?#" + str(grid_maxchargo) + "#?#" + str(grid_missions) + "#?#" + str(grid_attacks) + "#?#" + str(grid_loic) + "#?#" + str(grid_loris) + "#?#" + str(grid_ufosyn) + "#?#" + str(grid_spray) + "#?#" + str(grid_smurf)+ "#?#" + str(grid_xmas) + "#?#" + str(grid_nuke) + "#?#" + str(grid_tachyon) + "#?#" + str(grid_monlist) + "#?#" + str(grid_fraggle) + "#?#" + str(grid_sniper) + "#?#" + str(grid_ufoack) + "#?#" + str(grid_uforst) + "#?#" + str(grid_droper) + "#?#" + str(grid_overlap) + "#?#" + str(grid_pinger) + "#?#" + str(grid_ufoudp) + "#?#" + str(grid_contact) + "#?#" + str(grid_id)
-                    f.write(l + os.linesep)
-                f.close()
+                    _grid_out.append(l)
+                self._filter_rewrite(self.grid_file, _grid_out, _original_grid)
             except (OSError, ValueError, IndexError, KeyError, AttributeError, TypeError):
                 pass
         if page == "/cmd_grid_filter_update":
