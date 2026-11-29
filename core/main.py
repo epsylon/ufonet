@@ -4105,24 +4105,26 @@ class UFONet(object):
 
     def extract_dorks(self):
         # extract dorks from file (ex: 'dorks.txt')
+        options = self.options
+        dorks_path = options.dorks or self.dorks_file # L1: --sd <file> used to be ignored
         try:
-            f = open(self.dorks_file)
+            f = open(dorks_path)
             dorks = f.readlines()
             dorks = [ dork.replace('\n','') for dork in dorks ]
             f.close()
             if not dorks:
-                if not options.autosearch:
-                    print("[Error] [AI] [Control] Cannot retrieve [Dorks] from: 'botnet/dorks.txt' -> [Aborting!]\n")
+                if not options.autosearch:  # L1: `options` was undefined here -> NameError
+                    print("[Error] [AI] [Control] Cannot retrieve [Dorks] from: '" + dorks_path + "' -> [Aborting!]\n")
                 return
             else:
                 return dorks
-        except:
+        except (OSError, TypeError, ValueError):
             if not options.autosearch:
-                if os.path.exists(self.dorks_file) == True:
-                    print("[Error] [AI] [Control] Cannot open [Dorks] from: 'botnet/dorks.txt' -> [Aborting!]\n")
+                if os.path.exists(dorks_path) == True:
+                    print("[Error] [AI] [Control] Cannot open [Dorks] from: '" + dorks_path + "' -> [Aborting!]\n")
                     return #sys.exit(2)
                 else:
-                    print("[Error] [AI] [Control] Cannot found [Dorks] from: 'botnet/dorks.txt' -> [Aborting!]\n")
+                    print("[Error] [AI] [Control] Cannot found [Dorks] from: '" + dorks_path + "' -> [Aborting!]\n")
                     return #sys.exit(2)
             else:
                 return

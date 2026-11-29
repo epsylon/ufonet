@@ -125,7 +125,15 @@ def validate_params(params):
     clean = {}
     for key, value in (params or {}).items():
         if key.endswith(_PARAM_SOURCE_SUFFIX):
-            check = safe_hostport
+            # M1: a sync/refresh source is dialled as http://<value>; refuse
+            # loopback/private/link-local/metadata hosts (the GUI fetching
+            # itself or the operator's router console is never intended).
+            def check(v, _k=key):
+                if not safe_hostport(v):
+                    return False
+                from core.p2p.guard import url_is_allowed
+                ok, _why = url_is_allowed("http://" + str(v), allow_private=False)
+                return ok
         else:
             check = PARAM_VALIDATORS.get(key)
         if check is not None and not check(value):
@@ -135,16 +143,24 @@ def validate_params(params):
         clean[key] = value
     return clean
 
+_STATIC_ROOTS = ("core/js", "core/images", "core/maps", "core/markers")
+
 def safe_static_path(page):
-    """Resolve a GUI static path under core/ or return None (H4/C3 traversal)."""
+    """Resolve a GUI static path under the asset roots or return None.
+
+    H4/C3: '../' escapes used to read any file. The realpath must stay under
+    one of the four ASSET directories -- not merely under core/, or the GUI
+    would serve its own source (e.g. /js/../ajaxmap.py).
+    """
     try:
-        root = os.path.realpath("core")
         target = os.path.realpath(os.path.join("core", page[1:]))
     except (OSError, ValueError, IndexError):
         return None
-    if target != root and not target.startswith(root + os.sep):
-        return None
-    return target
+    for root in _STATIC_ROOTS:
+        real_root = os.path.realpath(root)
+        if target != real_root and target.startswith(real_root + os.sep):
+            return target
+    return None
 
 host = "0.0.0.0"
 port = 9999
@@ -240,7 +256,14 @@ class ClientThread(threading.Thread):
             self.socket.close()
             return
         out = "HTTP/1.0 %s\r\n" % res["code"]
-        out += "Content-Type: %s\r\n\r\n" % res["ctype"]
+        out += "Content-Type: %s\r\n" % res["ctype"]
+        # XSS hardening: no MIME sniffing, no third-party resources, no inline
+        # plugins/frames. Inline <script> from an injected filter value needs
+        # 'unsafe-inline' to run -- this header denies it.
+        out += ("X-Content-Type-Options: nosniff\r\n"
+                "Content-Security-Policy: default-src 'self'; script-src 'self'; "
+                "object-src 'none'; frame-ancestors 'none'; base-uri 'none'\r\n"
+                "X-Frame-Options: DENY\r\n\r\n")
         out += "%s" % res["html"]
         try:
             self.socket.send(out.encode('utf-8'))
@@ -362,19 +385,19 @@ function Requests() {
 <form method='GET'>
 <tr>
  <td> Use proxy server:</td>
- <td> <input type="text" name="rproxy" value='"""+str(self.rproxy)+"""'></td>
+ <td> <input type="text" name="rproxy" value='"""+esc(self.rproxy)+"""'></td>
 </tr>
 <tr>
  <td> Use another HTTP User-Agent header:</td>
- <td> <input type="text" name="ruseragent" value='"""+str(self.ruseragent)+"""'></td>
+ <td> <input type="text" name="ruseragent" value='"""+esc(self.ruseragent)+"""'></td>
 </tr>
 <tr>
  <td> Use another HTTP Referer header:</td>
- <td> <input type="text" name="rreferer" value='"""+str(self.rreferer)+"""'></td>
+ <td> <input type="text" name="rreferer" value='"""+esc(self.rreferer)+"""'></td>
 </tr>
 <tr>
  <td> Use another HTTP Host header:</td>
- <td> <input type="text" name="rhost" value='"""+str(self.rhost)+"""'></td>
+ <td> <input type="text" name="rhost" value='"""+esc(self.rhost)+"""'></td>
 </tr>
 <tr>
  <td> Set your HTTP X-Forwarded-For with random IP values:</td>
@@ -476,7 +499,7 @@ function BoardProfile() {
 </tr>
 <tr>
  <td> <u>NICKNAME:</u></td>
- <td> <input type="text" name="profile_nick" pattern=".{3,12}" required title="3 to 12 characters" value='"""+self.profile_nick+"""'></td>
+ <td> <input type="text" name="profile_nick" pattern=".{3,12}" required title="3 to 12 characters" value='"""+esc(self.profile_nick)+"""'></td>
 </tr>
 </table>
 <hr>
@@ -4696,7 +4719,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_check_tool_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_check_tool_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_check_tor":
             self.pages["/cmd_check_tor"] = "<pre>Waiting for results from the Tor check...</pre>"
@@ -4704,7 +4727,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_check_tor_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_check_tor_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_view_changelog":
            f = open("docs/VERSION", "r")
@@ -4794,12 +4817,12 @@ function runCommandX(cmd,params) {
         if page == "/cmd_download_nodes_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_download_nodes_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_attack_me_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_attack_me_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_download_botnet_ip":
             blackhole = pGet["blackhole"]
@@ -4809,7 +4832,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_download_botnet_ip_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_download_botnet_ip_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_upload_botnet_ip":
             blackhole = pGet["blackhole"]
@@ -4819,22 +4842,22 @@ function runCommandX(cmd,params) {
         if page == "/cmd_upload_botnet_ip_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_upload_botnet_ip_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_test_army_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close() 
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_test_army_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_test_all_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_test_all_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_test_offline_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_test_offline_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_test_rpcs":
             self.pages["/cmd_test_rpcs"] = "<pre>Waiting for XML-RPC testing results...</pre>"
@@ -4842,7 +4865,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_test_rpcs_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_test_rpcs_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_attack":
             self.pages["/cmd_attack"] = "<pre>Waiting for attacking results...</pre>"
@@ -4936,7 +4959,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_attack_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close() 
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_attack_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_inspect":
             self.pages["/cmd_inspect"] = "<pre>Waiting for inspecting results...</pre>"
@@ -4946,7 +4969,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_inspect_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_inspect_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_abduction":
             self.pages["/cmd_abduction"] = "<pre>Waiting for abduction results...</pre>"
@@ -4956,7 +4979,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_abduction_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_abduction_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_search":
             self.pages["/cmd_search"] = "<pre>Waiting for search engines results...</pre>"
@@ -4982,7 +5005,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_search_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_search_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_refresh_blackholes":
             self.pages["/cmd_refresh_blackholes"] = "<pre>Waiting for 'blackhole' reply...</pre>"
@@ -5004,7 +5027,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_refresh_blackholes_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_refresh_blackholes_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_refresh_news":
             self.pages["/cmd_refresh_news"] = "<pre>Waiting for 'blackhole' reply...</pre>"
@@ -5026,7 +5049,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_refresh_news_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_refresh_news_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_refresh_tv":
             self.pages["/cmd_refresh_tv"] = "<pre>Waiting for 'blackhole' reply...</pre>"
@@ -5048,7 +5071,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_refresh_tv_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_refresh_tv_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_sync_wargames":
             self.pages["/cmd_sync_wargames"] = "<pre>Waiting for 'blackhole' reply...</pre>"
@@ -5070,7 +5093,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_sync_wargames_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 stream = f.read()
                 stream = re.sub("(.{100})", "\\1\n", stream, 0, re.DOTALL) # regex magics! (set visual stream to 100 chars after \n)
                 self.pages["/cmd_sync_wargames_update"] = "<pre>"+stream+"<pre>"
@@ -5094,7 +5117,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_sync_links_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 stream = f.read()
                 stream = re.sub("(.{100})", "\\1\n", stream, 0, re.DOTALL) # regex magics! (set visual stream to 100 chars after \n)
                 self.pages["/cmd_sync_links_update"] = "<pre>"+stream+"<pre>"
@@ -5118,7 +5141,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_sync_globalnet_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 stream = f.read()
                 stream = re.sub("(.{100})", "\\1\n", stream, 0, re.DOTALL) # regex magics! (set visual stream to 100 chars after \n)
                 self.pages["/cmd_sync_globalnet_update"] = "<pre>"+stream+"<pre>"
@@ -5142,7 +5165,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_sync_streams_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 stream = f.read()
                 stream = re.sub("(.{100})", "\\1\n", stream, 0, re.DOTALL) # regex magics! (set visual stream to 100 chars after \n)
                 self.pages["/cmd_sync_streams_update"] = "<pre>"+stream+"<pre>"
@@ -5166,7 +5189,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_refresh_missions_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_refresh_missions_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_refresh_ranking":
             self.pages["/cmd_refresh_ranking"] = "<pre>Waiting for 'blackhole' reply...</pre>"
@@ -5188,7 +5211,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_refresh_ranking_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_refresh_ranking_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_sync_grid":
             self.pages["/cmd_sync_grid"] = "<pre>Waiting for 'blackhole' reply...</pre>"
@@ -5210,7 +5233,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_sync_grid_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 stream = f.read()
                 stream = re.sub("(.{100})", "\\1\n", stream, 0, re.DOTALL) # regex magics! (set visual stream to 100 chars after \n)
                 self.pages["/cmd_sync_grid_update"] = "<pre>"+stream+"<pre>"
@@ -5237,7 +5260,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_job_remove_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_job_remove_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_job_remove_all":
             self.pages["/cmd_job_remove_all"] = "<pre>Purging ALL -CLOSED- wargames from your list...</pre>"
@@ -5274,7 +5297,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_job_remove_all_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_job_remove_all_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_edit_supply":
             self.pages["/cmd_edit_supply"] = "<pre>Changing 'Global Army Supply' configuration...</pre>"
@@ -5387,7 +5410,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_job_add_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_job_add_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_job_add_all":
             self.pages["/cmd_job_add_all"] = "<pre>Engaging ALL -ONGOING- wargames... ;-)</pre>"
@@ -5414,7 +5437,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_job_add_all_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_job_add_all_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_job_cancel":
             self.pages["/cmd_job_cancel"] = "<pre>Canceling wargame from your list...</pre>"
@@ -5450,7 +5473,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_job_cancel_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_job_cancel_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_job_cancel_all":
             self.pages["/cmd_job_cancel_all"] = "<pre>Canceling ALL -JOINED- wargames from your list...</pre>"
@@ -5475,7 +5498,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_job_cancel_all_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_job_cancel_all_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_job_filter":
             try:
@@ -5484,7 +5507,7 @@ function runCommandX(cmd,params) {
             except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 job_filter = "creation"
                 job_key = str(self.crypto_key)
-            self.pages["/cmd_job_filter"] = "<pre>Ordering wargames by: "+job_filter+"</pre>"
+            self.pages["/cmd_job_filter"] = "<pre>Ordering wargames by: "+esc(job_filter)+"</pre>"
             nodec_text = "KEY?"
             try:
                 wargames_items=[]
@@ -5555,7 +5578,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_job_filter_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_job_filter_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_link_filter":
             try:
@@ -5564,7 +5587,7 @@ function runCommandX(cmd,params) {
             except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 link_filter = "creation"
                 link_key = str(self.crypto_key)
-            self.pages["/cmd_link_filter"] = "<pre>Ordering links by: "+link_filter+"</pre>"
+            self.pages["/cmd_link_filter"] = "<pre>Ordering links by: "+esc(link_filter)+"</pre>"
             nodec_text = "KEY?"
             try:
                 links_items=[]
@@ -5639,7 +5662,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_link_filter_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_link_filter_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_stream_filter":
             try:
@@ -5648,7 +5671,7 @@ function runCommandX(cmd,params) {
             except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 stream_filter = "creation"
                 stream_key = str(self.crypto_key)
-            self.pages["/cmd_stream_filter"] = "<pre>Ordering streams by: "+stream_filter+"</pre>"
+            self.pages["/cmd_stream_filter"] = "<pre>Ordering streams by: "+esc(stream_filter)+"</pre>"
             nodec_text = "KEY?"
             try:
                 streams_items=[]
@@ -5723,7 +5746,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_stream_filter_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_stream_filter_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_globalnet_filter":
             try:
@@ -5732,7 +5755,7 @@ function runCommandX(cmd,params) {
             except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 globalnet_filter = "owner"
                 globalnet_key = str(self.crypto_key)
-            self.pages["/cmd_globalnet_filter"] = "<pre>Ordering Global.Net by: "+globalnet_filter+"</pre>"
+            self.pages["/cmd_globalnet_filter"] = "<pre>Ordering Global.Net by: "+esc(globalnet_filter)+"</pre>"
             nodec_text = "KEY?"
             try:
                 globalnet_items=[]
@@ -5819,7 +5842,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_globalnet_filter_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_globalnet_filter_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_grid_filter":
             try:
@@ -5828,7 +5851,7 @@ function runCommandX(cmd,params) {
             except (ValueError, IndexError, KeyError, AttributeError, TypeError):
                 grid_filter = "missions" # default grid order by
                 grid_key = str(self.crypto_key)
-            self.pages["/cmd_grid_filter"] = "<pre>Ordering grid by: "+grid_filter+"</pre>"
+            self.pages["/cmd_grid_filter"] = "<pre>Ordering grid by: "+esc(grid_filter)+"</pre>"
             nodec_text = "KEY?"
             nodec_num = 0
             try:
@@ -6524,7 +6547,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_grid_filter_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_grid_filter_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_transfer_grid":
             self.pages["/cmd_transfer_grid"] = "<pre>Waiting for 'blackhole' connection...</pre>"
@@ -6721,7 +6744,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_transfer_grid_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_transfer_grid_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_transfer_wargame":
             self.pages["/cmd_transfer_wargame"] = "<pre>Waiting for 'blackhole' connection...</pre>"
@@ -6798,7 +6821,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_transfer_wargame_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_transfer_wargame_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_transfer_link":
             self.pages["/cmd_transfer_link"] = "<pre>Waiting for 'blackhole' connection...</pre>"
@@ -6863,7 +6886,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_transfer_link_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_transfer_link_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_transfer_stream":
             self.pages["/cmd_transfer_stream"] = "<pre>Waiting for 'blackhole' connection...</pre>"
@@ -6928,7 +6951,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_transfer_stream_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_transfer_stream_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_transfer_globalnet":
             self.pages["/cmd_transfer_globalnet"] = "<pre>Waiting for 'blackhole' connection...</pre>"
@@ -7053,7 +7076,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_transfer_globalnet_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_transfer_globalnet_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_sync_board":
             self.pages["/cmd_sync_board"] = "<pre>Waiting for 'blackhole' reply...</pre>"
@@ -7075,7 +7098,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_sync_board_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 stream = f.read()
                 stream = re.sub("(.{100})", "\\1\n", stream, 0, re.DOTALL) # regex magics! (set visual stream to 100 chars after \n)
                 self.pages["/cmd_sync_board_update"] = "<pre>"+stream+"<pre>"
@@ -7153,7 +7176,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_send_message_board_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_send_message_board_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_decrypt":
             self.pages["/cmd_decrypt"] = "<pre>Waiting for decrypting results...</pre>"
@@ -7247,7 +7270,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/news":
             self.pages["/news"] = self.html_news()
@@ -7370,7 +7393,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_moderator_board_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_moderator_board_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_decrypt_grid":
             self.pages["/cmd_decrypt_grid"] = "<pre>Waiting for decrypting results...</pre>"
@@ -8197,7 +8220,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_grid_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_grid_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_decrypt_wargames":
             self.pages["/cmd_decrypt_wargames"] = "<pre>Waiting for decrypting results...</pre>"
@@ -8360,7 +8383,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_wargames_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_wargames_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_decrypt_links":
             self.pages["/cmd_decrypt_links"] = "<pre>Waiting for decrypting results...</pre>"
@@ -8415,7 +8438,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_links_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_links_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_decrypt_streams":
             self.pages["/cmd_decrypt_streams"] = "<pre>Waiting for decrypting results...</pre>"
@@ -8474,7 +8497,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_streams_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_streams_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_decrypt_tv":
             self.pages["/cmd_decrypt_tv"] = "<pre>Waiting for decrypting results...</pre>"
@@ -8542,7 +8565,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_tv_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_tv_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_decrypt_globalnet":
             self.pages["/cmd_decrypt_globalnet"] = "<pre>Waiting for decrypting results...</pre>"
@@ -8553,7 +8576,7 @@ function runCommandX(cmd,params) {
             end_mark = "[Info] [AI] End of decryption."
             if globalnet_deckey != "": # globalnet decryption
                 nodec_text = "KEY?"
-                globalnet_table = "<table cellpadding='5' cellspacing='5' border='1'><tr><td align='center'><a id='filter_owner' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('owner','"+str(globalnet_deckey)+"');>OWNER:</a></td><td align='center'><a id='filter_comment' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('comment','"+str(globalnet_deckey)+"')>COMMENT:</a></td><td align='center'><a id='filter_warp' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('warp','"+str(globalnet_deckey)+"')>WARPING:</a></td><td align='center'><a id='filter_ip' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('ip','"+str(globalnet_deckey)+"')>IP:</a></td></tr>"
+                globalnet_table = "<table cellpadding='5' cellspacing='5' border='1'><tr><td align='center'><a id='filter_owner' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('owner',"+jsq(globalnet_deckey)+");>OWNER:</a></td><td align='center'><a id='filter_comment' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('comment',"+jsq(globalnet_deckey)+")>COMMENT:</a></td><td align='center'><a id='filter_warp' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('warp',"+jsq(globalnet_deckey)+")>WARPING:</a></td><td align='center'><a id='filter_ip' style='color:red;text-decoration:underline red;' onclick=javascript:GlobalnetFilter('ip',"+jsq(globalnet_deckey)+")>IP:</a></td></tr>"
                 f = open("/tmp/out", "w")
                 self.list_globalnet_rev = reversed(self.list_globalnet) # order by DESC
                 blackhole_ip_list = [] # used to check for repetitions
@@ -8604,7 +8627,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_decrypt_globalnet_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            with open('/tmp/out', 'r', errors='replace') as f:
                 self.pages["/cmd_decrypt_globalnet_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/blackholes":
             self.pages["/blackholes"] = self.html_blackholes()

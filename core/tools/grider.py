@@ -54,6 +54,17 @@ class Paster(Thread):
                 if data:
                     l=len(data)
                     print("[Info] [AI] Received data...\n")
+                    if len(data) > 4096: # M7: bound one append
+                        print("[Error] [AI] Too much data for a line -> [Discarding!]")
+                        data = ""
+                    _key = os.environ.get('UFONET_GRIDER_KEY', '')
+                    if not _key:
+                        # M7: any TCP client could append to the shared data
+                        # files (the wargames/RCE delivery path); refuse without
+                        # an explicit shared secret
+                        print("[Error] [AI] [Grider] No UFONET_GRIDER_KEY set -> [refusing writes!]")
+                        conn.close()
+                        return
                     if data.find('\n')==-1 and data.find('\r')==-1:
                         if data.find("#?#")!=-1:
                             print("[Info] [AI] Adding to grid")

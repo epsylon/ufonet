@@ -14,6 +14,8 @@ from . import zombie
 
 # zombie tracking class
 class Herd(object):
+    _html_dir = None
+    html_path = None
     # basic constructor
     def __init__(self,ufonet):
         super(Herd, self).__init__()
@@ -36,15 +38,18 @@ class Herd(object):
         self.lock = threading.Lock()
         self.result={}
         self.connection={}
+        self._html_dir = None
 
     # clean temporary statistic files
     def cleanup(self):
+        # M8: the fixed /tmp/ufonet.html path is a pre-creatable symlink target;
+        # the report now lives in this private per-process temp dir.
         try:
-            if os.path.exists("/tmp/ufonet.html"):
-                os.remove("/tmp/ufonet.html")
-            if os.path.exists("/tmp/ufonet.html.tmp"):
-                os.remove("/tmp/ufonet.html.tmp")
-        except OSError: # was: bare except | best-effort removal of the temporary html files
+            import shutil
+            if self._html_dir and os.path.isdir(self._html_dir):
+                shutil.rmtree(self._html_dir, ignore_errors=True)
+            self._html_dir = None
+        except OSError:
             pass
 
     # got a new one!

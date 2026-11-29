@@ -32,8 +32,8 @@ if not re.search(r'if page == "/cmd_check_tool_update":', src):
 with open("core/update.py", encoding="utf-8") as f:
     upd = f.read()
 
-if "git pull" not in upd:
-    err.append("update.py doesn't invoke 'git pull'")
+if '"pull"' not in upd and "git pull" not in upd:
+    err.append("update.py doesn't invoke git pull (argv form)")
 if "github.com/epsylon/ufonet" not in upd:
     err.append("update.py missing GitHub mirror URL")
 
@@ -43,7 +43,7 @@ if r.returncode != 0 or "true" not in r.stdout:
 
 print(f"webgui /cmd_check_tool handler: OK={m is not None}")
 print(f"webgui runcmd build:           OK={m2 is not None}")
-print(f"update.py git pull present:    OK={'git pull' in upd}")
+print(f"update.py git pull present:    OK={'git pull' in upd or '\"pull\"' in upd}")
 print(f"inside git workdir:            OK={r.returncode == 0}")
 
 for e in err:

@@ -9,7 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import socket, random, ssl, re
+import socket, random, ssl, re, time
 from urllib.parse import urlparse
 
 # UFONet Slow HTTP requests (LORIS) + [AI] WAF Detection
@@ -100,6 +100,10 @@ def tractor(self, ip, requests):
                     sock, ip = setupSocket(self, ip)
                 except socket.error:
                     self.sockets.remove(sock)
+            if requests <= len(self.sockets):
+                # L3: range(0) spun the loop at full CPU; idle instead
+                time.sleep(1)
+                continue
             for i in range(requests - len(self.sockets)):
                 print("[Info] [AI] [LORIS] Re-opening closed 'tractor beam' -> [RE-LINKED!]")
                 sock, ip = setupSocket(self, ip)

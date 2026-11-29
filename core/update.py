@@ -28,13 +28,24 @@ class Updater(object):
             print("\nAlso you can try this other mirror:\n")
             print("$ git clone %s" % GIT_REPOSITORY2 + "\n")
         else:
-            stash = execute("git stash push -m 'ufonet user modifications'", shell=True, stdout=PIPE, stderr=PIPE).communicate()[0]
-            pull = execute("git pull", shell=True, stdout=PIPE, stderr=PIPE).communicate()[0]
-            pop_stash = execute("git stash pop", shell=True, stdout=PIPE, stderr=PIPE).communicate()[0]
+            # L5: argv lists (no shell=True), and the stash POP is checked: on a
+            # conflict the edits used to stay stranded in the stash while the
+            # tool still printed the success line.
+            def _git(args):
+                return execute(["git"] + args, shell=False, stdout=PIPE, stderr=PIPE).communicate()[0]
+            stash = _git(["stash", "push", "-m", "ufonet user modifications"])
+            pull = _git(["pull"])
+            pop_rc = execute(["git", "stash", "pop"], shell=False, stdout=PIPE, stderr=PIPE)
+            pop_stash = pop_rc.communicate()[0]
             combined = (stash + pull + pop_stash).decode('utf-8')
             print("[Info] [GitHub] Reply:\n\n"+combined)
+            if pop_rc.returncode != 0 or "conflict" in combined.lower():
+                print("[Error] [AI] The stash could NOT be re-applied cleanly.")
+                print("[Error] [AI] Your modifications are still in the stash -- recover them with:")
+                print("  git stash list ; git stash pop\n")
+                return
             already_updated = b"Already up-to-date" in pull or b"Already up to date" in pull
-            if not already_updated and "conflict" not in combined.lower():
+            if not already_updated:
                 print("[Info] [AI] Congratulations!! UFONet has been updated... ;-)\n")
             else:
                 print("[Info] [AI] Your UFONet doesn't need to be updated... ;-)\n")

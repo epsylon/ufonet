@@ -93,16 +93,26 @@ class AI(Thread):
                 f_out.close()
             f_in.close()
             os.remove(self.tmp_dir+"blackhole/"+meat)
-        import subprocess
-        f_tmp = open(self.tmp_dir + 'meat.tmp','wb')
+        import subprocess, tempfile
+        # M6: an argv list (no shell), an absolute ufonet path (the CWD-relative
+        # '../../ufonet' silently no-opped from anywhere else), and a unique
+        # temp file instead of the fixed, pre-creatable '/tmp' name.
+        _ufonet = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'ufonet')
+        _fd, _tmp_out = tempfile.mkstemp(prefix='ufonet-meat-', suffix='.tmp')
+        os.close(_fd)
         try:
-            subprocess.call('../../ufonet --force-yes -t "'+self.tmp_dir+'meat.txt"', shell=True, stdout=f_tmp) # testing zombies (GET) (path: core/tools/blackhole.py)
+            subprocess.call([sys.executable, _ufonet, '--force-yes', '-t', self.tmp_dir+'meat.txt'],
+                            shell=False, stdout=open(_tmp_out, 'wb'))
         except OSError:
             pass
-        f_tmp.close()
+        f_tmp = open(_tmp_out, 'rb')
         f_tmp = open(self.tmp_dir + 'meat.tmp')
         testoutput=f_tmp.read()
         f_tmp.close()
+        try:
+            os.remove(_tmp_out)
+        except OSError:
+            pass
         if "Not any zombie active" in testoutput:
             if not aliens_incoming and not droids_incoming and not ucavs_incoming: # not any valid zombie (GET or POST)
                 print("[Info] [AI] no valid zombies !")
@@ -587,7 +597,11 @@ class BlackHole ( Thread ):
         except socket.error as e:
             if e.errno == 98: # if is in use wait a bit and retry
                 time.sleep(3)
-                return self.try_bind(port)
+                self._bind_tries = getattr(self, '_bind_tries', 0) + 1
+                if self._bind_tries < 10: # L2: was unbounded recursion -> RecursionError
+                    return self.try_bind(port)
+                print(("[Error] [AI] [Blackhole] Giving up binding port " + str(port)))
+                return None
             print(("[Error] [AI] [Blackhole] Socket busy, connection failed on port " + str(port)))
         return s
 
