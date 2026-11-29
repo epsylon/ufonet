@@ -6454,7 +6454,8 @@ class UFONet(object):
                             if timing < 1:
                                 timing = self.expire_timing # default timing for purge
                             zombies_arrival_timing = timing # timing = trying to control round time for threading flow
-                            while self._dialer.outstanding() > 0: # waiting for [Zombies] to return (bounded pool)
+                            _pending = getattr(self, '_dialer', None)
+                            while _pending is not None and _pending.outstanding() > 0: # waiting for [Zombies] to return (bounded pool)
                                 zombies_lock = zombies_lock + 1
                                 if zombies_lock > zombies_arrival_timing: # execute main abandoning routine!
                                     if self.options.verbose:
