@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """scapy-based modules: ensure packet builders construct expected layers (no send)."""
 import sys, os
+sys.path.insert(0, os.path.abspath("test"))
+from _lib.deps import require
+
+require("scapy", "packet-builder checks need the optional scapy package")
 
 err = []
 try:

@@ -139,6 +139,51 @@ and on the Layer3 (Network) abusing the protocol.
    - FINFLOOD:
      https://en.wikipedia.org/wiki/Transmission_Control_Protocol#Connection_termination
 
+   - HTTPFLOOD:
+     https://owasp.org/www-community/attacks/HTTP_Flood
+
+   - SLOWHEADERS:
+     https://owasp.org/www-community/attacks/Slowloris
+
+   - SLOWBODY:
+     https://www.imperva.com/learn/ddos/rudy-r-u-dead-yet/
+
+   - HTTP2BURST:
+     https://nvd.nist.gov/vuln/detail/CVE-2023-44487
+
+#### Native HTTP attack modules
+
+  The duration-bounded HTTP modules are implemented directly in UFONet and do
+  not require or launch an external security framework:
+
+     python3 ufonet -m 'https://target.example/path' --http-flood 60
+     python3 ufonet -m 'https://target.example/path' --slow-headers 120
+     python3 ufonet -m 'https://target.example/path' --slow-body 120
+     python3 ufonet -m 'https://target.example/path' --http2-burst 60
+
+  Use `--http-workers N` to set the per-module worker limit. TLS certificates
+  and hostnames are verified by default; `--insecure-tls` is an explicit
+  lab-only opt-out. Private, loopback, link-local, and cloud-metadata targets
+  are rejected unless `--allow-private` is supplied. Use these modules only
+  against systems you are explicitly authorized to test.
+
+  Tuning options:
+
+     --http-method {GET,POST}    request method used by --http-flood
+     --http-no-keepalive         close the connection after every request
+     --http-no-random-params     disable cache-busting query parameters
+     --http-timeout SECONDS      connect/request timeout (default: 10)
+     --slow-headers-interval SEC seconds between partial headers (default: 15)
+     --slow-body-length BYTES    declared slow-POST Content-Length (default: 100000)
+     --slow-body-interval SEC    seconds between slow-POST body bytes (default: 1)
+     --http2-burst-size N        HTTP/2 streams per rapid-reset burst (default: 50)
+     --http2-burst-delay MS      milliseconds between rapid-reset bursts (default: 0)
+
+  The duration values (`--http-flood`, `--slow-headers`, `--slow-body`,
+  `--http2-burst`) are expressed in seconds and are bounded to 1-3600. The
+  legacy count-based flags (`--loris`, `--rudy`, `--rapidreset`, ...) keep
+  their original names and semantics.
+
 #### Installing:
 
   UFONet runs on many platforms. The setup installs its dependencies into an

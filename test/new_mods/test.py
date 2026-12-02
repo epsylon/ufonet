@@ -6,6 +6,10 @@ mod returns early without emitting traffic). Tests verify: clean import,
 class exists with expected name, .attacking(target, rounds) runs to completion.
 """
 import sys, os, io, contextlib
+sys.path.insert(0, os.path.abspath("test"))
+from _lib.deps import require
+
+require("scapy", "the v2.0 attack modules need the optional scapy package")
 
 NEW_MODS = [
     ("memcached",  "MEMCACHED"),

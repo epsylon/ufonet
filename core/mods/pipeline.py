@@ -57,12 +57,12 @@ def pipelined(ip, port, batch=BATCH):
     """One keep-alive connection, `batch` requests written before any read."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(10)
+    sock.connect((ip, port))
     if port == 443:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         sock = ctx.wrap_socket(sock, server_hostname=ip)
-    sock.connect((ip, port))
     user_agent = random.choice(USER_AGENTS).strip()
     sent = 0
     try:
