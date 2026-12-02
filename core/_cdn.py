@@ -88,6 +88,27 @@ CDN_HEADER_SIGNATURES = {
     ],
 }
 
+WAFS_FILE = 'botnet/wafs.txt'
+
+def _load_waf_signatures():
+    sigs = {}
+    try:
+        with open(WAFS_FILE, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#') or '|' not in line:
+                    continue
+                parts = line.split('|', 2)
+                name = parts[0].strip()
+                header = parts[1].strip().lower()
+                pattern = parts[2].strip() if len(parts) > 2 else ''
+                if not name or not header:
+                    continue
+                sigs.setdefault(name, []).append((header, re.compile(pattern, re.I) if pattern else None))
+    except Exception:
+        return None
+    return sigs or None
+
 def detect_cdn(target, timeout=8, verify=False):
     """Return (cdn_name, evidence_header) if target appears behind a CDN/WAF; (None, None) otherwise."""
     if not target:
@@ -114,7 +135,7 @@ def detect_cdn(target, timeout=8, verify=False):
             pass
     except Exception:
         return (None, None)
-    for cdn, sigs in CDN_HEADER_SIGNATURES.items():
+    for cdn, sigs in (_load_waf_signatures() or CDN_HEADER_SIGNATURES).items():
         for hname, pat in sigs:
             if hname in headers:
                 val = headers[hname]

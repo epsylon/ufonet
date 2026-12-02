@@ -8,12 +8,10 @@ EXPECTED_FLAGS = [
     "--crypter", "--network", "--xray", "--xray-ps",
     "--proxy", "--user-agent", "--referer", "--host", "--xforw", "--xclient",
     "--timeout", "--retries", "--threads", "--delay",
-    "--auto-search", "-s", "--sd", "--sn", "--se", "--sa", "--sax", "--sl",
+    "--harvest",
     "--test-offline", "--test-all", "-t", "--test-rpc", "--attack-me",
-    "--deploy", "--grider", "--blackhole", "--download-nodes",
-    "--up-to", "--down-from",
     "-i", "-x", "-a", "-f", "-b", "-r", "-m",
-    "--no-droids", "--no-ucavs", "--no-aliens", "--no-rpcs", "--no-head",
+    "--no-droids", "--no-ucavs", "--no-aliens", "--no-rpcs",
     "--no-scan", "--no-purge", "--expire",
     "--fraggle", "--tachyon", "--monlist", "--smurf", "--sniper", "--spray",
     "--db", "--loic", "--loris", "--ufosyn", "--xmas", "--nuke", "--ufoack",
@@ -38,10 +36,10 @@ if missing:
 r = subprocess.run([sys.executable, "ufonet", "--version"], capture_output=True, text=True, timeout=10)
 if r.returncode != 0:
     err.append(f"--version exited {r.returncode}")
-if "2.0" not in r.stdout:
-    err.append("--version output missing '2.0'")
-if "R3DST4R" not in r.stdout:
-    err.append("--version output missing 'R3DST4R'")
+if "2.1" not in r.stdout:
+    err.append("--version output missing '2.1'")
+if "W4Rr00M" not in r.stdout:
+    err.append("--version output missing 'W4Rr00M'")
 
 print(f"--help flags found: {len(EXPECTED_FLAGS) - len(missing)} / {len(EXPECTED_FLAGS)}")
 print(f"--version output: {r.stdout.strip()}")

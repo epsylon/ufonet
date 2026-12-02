@@ -9,6 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
+from core._target import target_host_port
 import sys, random, socket
 from urllib.parse import urlparse
 try:
@@ -46,16 +47,13 @@ def polishize(ip, rounds):
                     print("[Info] [AI] [POLISH] Wiped 'mirror' ["+str(n)+"] IS INTERACTING WITH ["+r+"] -> [AMPLIFYING!]")
                 except Exception:
                     print("[Info] [AI] [POLISH] Wiped 'mirror' ["+str(n)+"] FAILED to reach ["+r+"] -> [PASSING!]")
-    except:
+    except Exception:
         print("[Error] [AI] [POLISH] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class ARMS(object):
     def attacking(self, target, rounds):
         print("[Info] [AI] ARMS Amplification (POLISH) is ready to fire: [", rounds, "mirrors ]")
-        if target.startswith('http://'):
-            target = target.replace('http://','')
-        elif target.startswith('https://'):
-            target = target.replace('https://','')
+        target = target_host_port(target)[0]
         try:
             ip = socket.gethostbyname(target)
         except Exception:

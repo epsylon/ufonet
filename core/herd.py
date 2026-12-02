@@ -44,7 +44,7 @@ class Herd(object):
                 os.remove("/tmp/ufonet.html")
             if os.path.exists("/tmp/ufonet.html.tmp"):
                 os.remove("/tmp/ufonet.html.tmp")
-        except:
+        except Exception:
             pass
 
     # got a new one!
@@ -76,7 +76,7 @@ class Herd(object):
                     self.total_size+=result[2]
                     if zombie in self.stats:
                         self.stats[zombie].append(result)
-            except:
+            except Exception:
                 pass
 
     # head count (+/- headless zombies)
@@ -115,7 +115,7 @@ class Herd(object):
         if os.path.exists("/tmp/ufonet.html.tmp"):
             try:
                 self.cleanup()
-            except:
+            except Exception:
                 print('[Info] Previous tmp file found... html content will not be updated.')
                 pass
         buf += "<div>" + os.linesep
@@ -141,7 +141,7 @@ class Herd(object):
             buf += "<div>Total time:" +str(out['total_time'])+ " | Avg time:"+str(out['avg_time'])+"</div>"+os.linesep
             buf += "<div>Total size:"+str(out['total_size'])+" | Avg size:"+str(out['avg_size'])+"</div>"+os.linesep
             buf += "<hr/>"+os.linesep
-        except:
+        except Exception:
             pass
         buf += "<div><h3>Troops: </h3></div>"+os.linesep
         buf += "<div>Aliens: " + str(self.ufonet.total_aliens) + " | Hits: " + str(self.ufonet.aliens_hit) + " | Fails: " + str(self.ufonet.aliens_fail)+"</div>" + os.linesep
@@ -155,7 +155,7 @@ class Herd(object):
         f.close()
         try:
             os.rename("/tmp/ufonet.html.tmp","/tmp/ufonet.html")
-        except:
+        except Exception:
             pass
 
     # generate statistics for stdout
@@ -212,7 +212,7 @@ class Herd(object):
             zs=self.stats[zombie_stat]
             try:
                 entry={'name':zombie_stat,"hits":0,"fails":0,"retries":0,"time":0,"max_time":0,"min_time":zs[0][1],"avg_time":0,"size":0,"max_size":0,"min_size":zs[0][2],"avg_size":0}
-            except:
+            except Exception:
                 out['err']=  "\n[Error] No statistics available...\n"
                 return out
             if len(zs)==0:
@@ -225,7 +225,7 @@ class Herd(object):
                 try:
                     if self.connection[zombie_stat]:
                         entry['retries']+=1
-                except:
+                except Exception:
                     entry['retries']=entry['retries'] # black magic!
                 entry['time']+=line[1]
                 if line[1]>entry['max_time']: 

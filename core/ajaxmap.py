@@ -9,23 +9,55 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import socket, threading, re, os, time, base64, traceback
+import socket, threading, re, os, time, base64, traceback, random
 import webbrowser, subprocess, json, sys, shlex
 import urllib.request, urllib.error
 from urllib.parse import urlparse as urlparse
 from .main import UFONet
-try:
-    import pygeoip
-except ImportError:
-    from core._ensure import ensure
-    if ensure('pygeoip') is None:
-        print("\n[Error] [AI] Cannot import lib: pygeoip. \n\n To install it try:\n\n $ 'sudo apt-get install python3-geoip libgeoip-dev libgeoip1'\n")
+from core._ensure import ensure
+
+# geoip backend: '.mmdb' read with maxminddb
+MMDB_CITY, MMDB_ASN = 'maps/city.mmdb', 'maps/asn.mmdb'
+
+def geo_db_paths():
+    if os.path.exists(MMDB_CITY) and os.path.exists(MMDB_ASN):
+        return MMDB_CITY, MMDB_ASN
+    return None, None
+
+def load_reader(path):
+    m = ensure('maxminddb')
+    if m is None:
+        print("\n[Error] [AI] Cannot import lib: maxminddb. \n\n To install it try:\n\n $ 'sudo apt-get install python3-maxminddb'\n")
         sys.exit(2)
-    import pygeoip
+    return MMDBReader(m.open_database(path))
+
+class MMDBReader(object):
+    # reads a maxminddb City/ASN db -> record_by_addr(ip) / org_by_addr(ip)
+    def __init__(self, db):
+        self._db = db
+    def record_by_addr(self, ip):
+        rec = self._db.get(ip)
+        if not rec:
+            return None
+        loc = rec.get('location', {})
+        country = rec.get('country', {})
+        city = rec.get('city', {})
+        return {'latitude': loc.get('latitude'), 'longitude': loc.get('longitude'),
+                'country_name': (country.get('names') or {}).get('en'),
+                'country_code': country.get('iso_code'),
+                'city': (city.get('names') or {}).get('en')}
+    def org_by_addr(self, ip):
+        rec = self._db.get(ip)
+        if not rec:
+            return None
+        num = rec.get('autonomous_system_number')
+        org = rec.get('autonomous_system_organization') or ''
+        return ('AS' + str(num) + ' ' + org).strip() if num is not None else (org or None)
 
 class AjaxMap(object):
     def __init__(self):
         self.geo_db_mirror1 = 'https://turina.space/bordercheck/maps.tar.gz'  # Turina Server
+        self.geo_db_mirror2 = 'https://github.com/epsylon/ufonet/releases/latest/download/maps.tar.gz'  # GitHub Release (fallback)
         self._geoip=None
         self._geoasn=None
         self._geoipstatus='nomap'
@@ -58,6 +90,11 @@ class AjaxMap(object):
                     self.zombies.extend(_entries)
             except Exception:
                 pass
+        try:
+            from core._botnet import is_placeholder as _is_ph
+            self.zombies = [z for z in self.zombies if z and not _is_ph(z)]
+        except Exception:
+            pass
 
     def get_err(self):
         return self._err
@@ -73,10 +110,13 @@ class AjaxMap(object):
                 print("[Info] [AI] [Control] GeoIP data download started! -> [OK!]\n")
             self._geoipstatus='downloading'
         elif os.path.isdir('maps'):
+            city_db, asn_db = geo_db_paths()
+            if city_db is None:
+                return self._geoipstatus
             if self._geoip == None :
-                self._geoip = pygeoip.GeoIP('maps/GeoLiteCity.dat')
+                self._geoip = load_reader(city_db)
             if self._geoasn == None :
-                self._geoasn = pygeoip.GeoIP('maps/GeoIPASNum.dat')
+                self._geoasn = load_reader(asn_db)
             if os.path.exists("maps.downloadmsg") :
                 os.remove("maps.downloadmsg")
             self._geoipstatus='ok'
@@ -84,7 +124,14 @@ class AjaxMap(object):
 
     def retrieve(self,url,name):
         try:
-            handle = urllib.request.urlopen(url)
+            try:
+                with open('core/txt/user-agents.txt') as _uf:
+                    _agents = [a.strip() for a in _uf if a.strip()]
+                ua = random.choice(_agents) if _agents else 'Mozilla/5.0'
+            except Exception:
+                ua = 'Mozilla/5.0'
+            req = urllib.request.Request(url, headers={'User-Agent': ua})
+            handle = urllib.request.urlopen(req)
             CHUNK = 16384
             with open(name,'wb') as fp:
                 while True:
@@ -92,8 +139,10 @@ class AjaxMap(object):
                     if not chunk:
                         break
                     fp.write(chunk)
-        except:
+            return True
+        except Exception:
             traceback.print_exc()
+            return False
 
     def download_maps(self):
         # generate geolocation values on a map
@@ -105,18 +154,25 @@ class AjaxMap(object):
         f.write("download started<script>$'('#ufomsg').load('/js/ajax.js?fetchmap=')")
         f.close()
         self._geoipstatus="downloading"
-        try: # mirror 1
-            print("\n[Info] [AI] Fetching maps from 'Turina Server':", self.geo_db_mirror1 + "\n")
-            response = self.retrieve(self.geo_db_mirror1, 'maps.tar.gz')
-        except:
+        fetched = False
+        for _name, _url in (("Turina Server", self.geo_db_mirror1), ("GitHub Release", self.geo_db_mirror2)):
+            print("\n[Info] [AI] Fetching maps from '"+_name+"':", _url + "\n")
+            if self.retrieve(_url, 'maps.tar.gz') and os.path.exists('maps.tar.gz') and os.path.getsize('maps.tar.gz') > 1000000:
+                fetched = True
+                break
+            print("[Warning] [AI] Mirror '"+_name+"' not available -> [Trying next!]\n")
+        if not fetched:
             print(("[Error] [AI] Something wrong fetching maps from remote servers! -> [Aborting!]"), "\n")
-            traceback.print_exc()
             return False #sys.exit(2)
         subprocess.call(shlex.split('tar zxfv maps.tar.gz'))
         print("\n[Info] [AI] [Control] GeoIP maps and databases -> [OK!]\n")
-        # set pygeoip data sources
-        self._geoip = pygeoip.GeoIP('maps/GeoLiteCity.dat')
-        self._geoasn = pygeoip.GeoIP('maps/GeoIPASNum.dat')
+        # set geoip data sources
+        city_db, asn_db = geo_db_paths()
+        if city_db is None:
+            print("\n[Error] [AI] No GeoIP database found after extract! -> [Aborting!]\n")
+            return False
+        self._geoip = load_reader(city_db)
+        self._geoasn = load_reader(asn_db)
         self._geoipstatus='ok'
         os.remove('maps.tar.gz')
         os.remove('maps.downloading')
@@ -129,7 +185,7 @@ class AjaxMap(object):
             if self._geoipstatus =='downloading':
                 print("\n[Info] [AI] [Control] GeoIP maps and databases -> [Downloading!]\n")
                 self._err= "ufomsg('[Info] [AI] Downloading maps... -> [Waiting!]')"
-            elif not os.path.exists('maps/GeoIPASNum.dat') or not os.path.exists('maps/GeoLiteCity.dat'):
+            elif geo_db_paths()[0] is None:
                 print("\n[Info] [AI] GeoIP maps and databases -> [Starting!]\n")
                 self._err= "ufomsg('[Info] [AI] Map download starting')\n$('#ufomsg').load('/js/ajax.js?fetchgeoip=')"
             else:
@@ -155,7 +211,8 @@ class AjaxMap(object):
         # retrieve and allocate geoip data
         try:
             ip = socket.gethostbyname(url.netloc)
-        except:
+        except Exception:
+
             try:
                 import dns.resolver
                 r = dns.resolver.Resolver()
@@ -163,7 +220,8 @@ class AjaxMap(object):
                 a = r.resolve(url.netloc, "A") # A record
                 for rd in a:
                     ip = str(rd)
-            except:
+            except Exception:
+
                 self._err= "ufomsg('<font color='yellow'>[Error] [AI]</font> GeoIP: hostbyname failed for "+str(url.netloc)+"...')"
                 return None
         if ip:
@@ -171,32 +229,37 @@ class AjaxMap(object):
                 geo_zombie['ip'] = ip
                 try:
                     record = self._geoip.record_by_addr(ip)
-                except:
+                except Exception:
+
                     self._err= "ufomsg('<font color='yellow'>[Error] [AI] </font> GeoIP: lookup failed for "+ip+", page reload required...')"
                     return None
                 try:
                     asn = self._geoasn.org_by_addr(ip)
                     if asn is not None:
                         geo_zombie['asn'] = asn
-                except:
+                except Exception:
+
                     geo_zombie['asn'] = 'No ASN provided'
                 try:
                     geo_zombie['host_name'] = socket.gethostbyaddr(ip)[0]
-                except:
+                except Exception:
+
                     geo_zombie['host_name'] = 'No hostname'
                 try:
                     longitude = str(float(record['longitude']))
                     geo_zombie['longitude'] = longitude
                     latitude = str(float(record['latitude']))
                     geo_zombie['latitude'] = latitude
-                except:
+                except Exception:
+
                     pass
                 try:
                     geo_zombie['country'] = record["country_name"]
                     geo_zombie['country_code'] = record["country_code"].lower()
                     if record['city'] is not None:
                         geo_zombie['city'] = record["city"]
-                except:
+                except Exception:
+
                     pass
         else:
             geo_zombie = None

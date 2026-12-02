@@ -22,7 +22,8 @@ body{
  z-index:1;
  top: 0px;
  left: 0px;
- position:absolute; 
+ position:absolute;
+ background:#0a0e0c;
 }
 
 .bar{

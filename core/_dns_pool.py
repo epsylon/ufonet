@@ -62,6 +62,15 @@ OPENDNS_RESOLVERS = [
     "208.67.222.123", "208.67.220.123",
 ]
 
+CLOUDFLARE_RESOLVERS = [
+    "1.1.1.1", "1.0.0.1",
+]
+
+GOOGLE_NS_RESOLVERS = [
+    "216.239.32.10", "216.239.34.10",
+    "216.239.36.10", "216.239.38.10",
+]
+
 DUMMY_ROUTABLE_HOSTS = [
     "8.8.8.8", "1.1.1.1", "9.9.9.9", "208.67.222.222",
     "8.8.4.4", "1.0.0.1", "149.112.112.112",
@@ -73,6 +82,12 @@ def random_resolvers(n=2):
 
 def random_opendns():
     return random.sample(OPENDNS_RESOLVERS, min(2, len(OPENDNS_RESOLVERS)))
+
+def random_cloudflare():
+    return list(CLOUDFLARE_RESOLVERS)
+
+def random_google_ns():
+    return random.sample(GOOGLE_NS_RESOLVERS, min(2, len(GOOGLE_NS_RESOLVERS)))
 
 def random_dummy_host():
     return random.choice(DUMMY_ROUTABLE_HOSTS)

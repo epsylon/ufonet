@@ -1,50 +1,31 @@
 #!/usr/bin/env python3
-"""Static verification of /cmd_check_tool runtime path (without actually pulling)."""
-import sys, re, os, subprocess
+"""Self-update mechanism: the CLI '--update' option drives update.py (git pull from the GitHub mirror)."""
+import sys, subprocess
 
 err = []
 
-src_path = "core/webgui.py"
-with open(src_path, encoding="utf-8") as f:
-    src = f.read()
-
-m = re.search(r'if page == "/cmd_check_tool":\s*\n\s+self\.pages\["/cmd_check_tool"\]\s*=\s*"([^"]+)"', src)
-if not m:
-    err.append("/cmd_check_tool handler not found in webgui.py")
-else:
-    placeholder = m.group(1)
-    if "Waiting" not in placeholder:
-        err.append("/cmd_check_tool placeholder missing 'Waiting': " + placeholder)
-
-m2 = re.search(r'if page == "/cmd_check_tool":[\s\S]{0,600}', src)
-if not m2:
-    err.append("/cmd_check_tool runcmd not found near handler")
-else:
-    region = m2.group(0)
-    if "ufonet --update" not in region:
-        err.append("runcmd doesn't call 'ufonet --update'")
-    if "/tmp/out" not in region:
-        err.append("runcmd doesn't redirect to /tmp/out")
-
-if not re.search(r'if page == "/cmd_check_tool_update":', src):
-    err.append("/cmd_check_tool_update handler missing")
+with open("core/config.py", encoding="utf-8") as f:
+    cfg = f.read()
+has_update_opt = '"--update"' in cfg
+if not has_update_opt:
+    err.append("--update option not registered in config.py")
 
 with open("core/update.py", encoding="utf-8") as f:
     upd = f.read()
-
-if "git pull" not in upd:
+has_git_pull = "git pull" in upd
+has_mirror = "github.com/epsylon/ufonet" in upd
+if not has_git_pull:
     err.append("update.py doesn't invoke 'git pull'")
-if "github.com/epsylon/ufonet" not in upd:
+if not has_mirror:
     err.append("update.py missing GitHub mirror URL")
 
 r = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True)
-if r.returncode != 0 or "true" not in r.stdout:
-    err.append("Not inside a git working tree; --update would fail on this checkout")
+inside_git = (r.returncode == 0 and "true" in r.stdout)  # informational: a release tarball is not a git checkout
 
-print(f"webgui /cmd_check_tool handler: OK={m is not None}")
-print(f"webgui runcmd build:           OK={m2 is not None}")
-print(f"update.py git pull present:    OK={'git pull' in upd}")
-print(f"inside git workdir:            OK={r.returncode == 0}")
+print("--update option:    OK=%s" % has_update_opt)
+print("update.py git pull: OK=%s" % has_git_pull)
+print("GitHub mirror URL:  OK=%s" % has_mirror)
+print("inside git workdir: %s (informational)" % inside_git)
 
 for e in err:
     print("FAIL:", e)

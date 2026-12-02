@@ -11,7 +11,7 @@ Y88b. .d88P 888       Y88b. .d88P 888   Y8888 Y8b.     Y88b.
 
 =========================================================================== 
 
-Welcome to UFONet [ DDoS+DoS ] Botnet/C&C/Darknet ;-)
+Welcome to UFONet [ DDoS+DoS ] Botnet/C&C ;-)
 
 ===========================================================================
 
@@ -19,13 +19,7 @@ Welcome to UFONet [ DDoS+DoS ] Botnet/C&C/Darknet ;-)
 # Project info
 ###############################
 
-- Website: 
-
-   https://ufonet.03c8.net
-
-- IRC: 
-
-   irc.freenode.net - #ufonet
+- Website:  https://ufonet.03c8.net
 
 ###############################
 # FAQ
@@ -40,10 +34,6 @@ Welcome to UFONet [ DDoS+DoS ] Botnet/C&C/Darknet ;-)
 UFONet - Is a set of hacktivist tools that allow launching coordinated 
          DDoS and DoS attacks and combine both in a single offensive.
 
-         It also works as an encrypted DarkNET to publish and receive
-         content by creating a global client/server network based on 
-         a direct-connect P2P architecture.
-
 ###############################
 # Installing
 ###############################
@@ -56,64 +46,45 @@ You can try to automatically get all required libraries using (as root):
 
 For manual installation, run:
 
-     sudo apt-get install -y --no-install-recommends libpython3.11-dev python3-pycurl python3-geoip python3-whois python3-cryptography python3-requests libgeoip1 libgeoip-dev
-     python3 -m pip install --upgrade pip --no-warn-script-location --root-user-action=ignore
-     python3 -m pip install pycurl --upgrade --root-user-action=ignore
-     python3 -m pip install GeoIP python-geoip pygeoip requests whois scapy pycryptodomex duckduckgo-search --ignore-installed --root-user-action=ignore
+     sudo apt-get install -y --no-install-recommends python3-venv python3-dev libpython3.11-dev gcc libcurl4-openssl-dev libssl-dev
+     python3 -m pip install --upgrade pip
+     python3 -m pip install maxminddb requests urllib3 whois scapy pycryptodomex dnspython certifi pycurl
 
 ###############################
-# Searching for 'zombies'
+# Harvesting 'zombies'
 ###############################
 
-UFONet can dig on different search engines results to find possible 'Open Redirect' vulnerable sites. 
+UFONet recruits possible 'Open Redirect' vulnerable sites by harvesting the URLs a
+domain has exposed over time from public web archives.
 
-A common query string should be like this:
+It keeps only those URLs whose query string carries a redirect parameter, like:
 
-        'page.php?url='
+        '?redirect_uri='
         'check.cgi?url='
         'checklink?uri='
         'validator?uri='
 
-For example, you can begin a search with:
+To harvest a domain:
 
-       ./ufonet -s 'page.php?url='
+       ./ufonet --harvest 'site.com'
 
-Or providing a list of "dorks" from a file:
+You can harvest several domains at once (space or comma separated):
 
-       ./ufonet --sd 'botnet/dorks.txt'
+       ./ufonet --harvest 'site.com, other.org'
 
-By default UFONet will use a search engine called 'DuckDuckGo'. But you can choose a different one:
-
-       ./ufonet -s 'page.php?url=' --se 'bing'
-
-You can also search massively using all search engines supported:
-
-       ./ufonet -s 'page.php?url=' --sa 
-
-To control how many 'zombies' recieved from the search engines reports you can use:
-
-       ./ufonet --sd 'botnet/dorks.txt' --sa --sn 20
-
-Or you can make the tool to search for the maximun number of results automatically (this may take time!):
-
-       ./ufonet --auto-search
-
-At the end of the process, you will be asked if you want to check the list retrieved to see 
+At the end of the process, you will be asked if you want to check the list retrieved to see
 if the urls are vulnerable.
 
        Do you want to check if the NEW possible zombies are valid? (Y/n)
 
-After that, you will be asked to update the list adding automatically only the 'vulnerable' web apps.
-
-       Do you want to update your army? (Y/n)
-
-If your answer is 'Y', your new 'zombies' will be appended to the file named: zombies.txt
+If you accept, every candidate is validated and only the 'vulnerable' web apps are
+appended to the file named: zombies.txt
 
   -------------
   Examples:
 
-     + with verbose:       ./ufonet -s 'page.php?url=' -v
-     + with threads:       ./ufonet --sd 'botnet/dorks.txt' --sa --threads 100
+     + with verbose:       ./ufonet --harvest 'site.com' -v
+     + with threads:       ./ufonet --harvest 'site.com' --threads 100
 
 ###############################
 # Testing botnet
@@ -264,6 +235,8 @@ UFONet can provide you some interesting information about your target:
 
 UFONet can attack your target in many different ways.
 
+A target may include a port (e.g. http://target.com:8080).
+
 For example, enter a target to attack with a number of rounds:
 
        ./ufonet -a http://target.com -r 10
@@ -308,23 +281,49 @@ You can test your list of 'XML-RPCs zombies' launching:
 # Extra attacks
 ###############################
 
- - LOIC: https://en.wikipedia.org/wiki/Low_Orbit_Ion_Cannon
- - LORIS: https://en.wikipedia.org/wiki/Slowloris_(software)
- - UFOSYN: https://en.wikipedia.org/wiki/SYN_flood
- - FRAGGLE: https://en.wikipedia.org/wiki/Fraggle_attack
- - UFORST: https://ddos-guard.net/en/terminology/attack_type/rst-or-fin-flood
- - SPRAY: https://en.wikipedia.org/wiki/DRDOS
- - SMURF: https://en.wikipedia.org/wiki/Smurf_attack
- - XMAS: https://en.wikipedia.org/wiki/Christmas_tree_packet
- - DROPER: https://en.wikipedia.org/wiki/IP_fragmentation_attack
- - SNIPER: https://www.imperva.com/learn/application-security/snmp-reflection/
- - TACHYON: https://www.us-cert.gov/ncas/alerts/TA13-088A
- - PINGER: https://www.cloudflare.com/learning/ddos/ping-icmp-flood-ddos-attack/
- - MONLIST: https://www.us-cert.gov/ncas/alerts/TA14-013A
- - UFOACK: https://www.f5.com/services/resources/glossary/push-and-ack-flood
- - OVERLAP: https://cyberhoot.com/cybrary/fragment-overlap-attack/
- - UFOUDP: https://en.wikipedia.org/wiki/UDP_flood_attack
- - NUKE: https://dl.packetstormsecurity.net/papers/general/tcp-starvation.pdf
+[DDoS] amplification / reflection:
+ - FRAGGLE:    https://en.wikipedia.org/wiki/Fraggle_attack
+ - TACHYON:    https://en.wikipedia.org/wiki/DNS_amplification_attack
+ - MONLIST:    https://en.wikipedia.org/wiki/NTP_server_misuse_and_abuse
+ - SMURF:      https://en.wikipedia.org/wiki/Smurf_attack
+ - SNIPER:     https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol
+ - MEMCACHED:  https://en.wikipedia.org/wiki/Memcached
+ - CHARGEN:    https://en.wikipedia.org/wiki/Character_Generator_Protocol
+ - CLDAP:      https://en.wikipedia.org/wiki/Lightweight_Directory_Access_Protocol
+ - SSDP:       https://en.wikipedia.org/wiki/Simple_Service_Discovery_Protocol
+ - QOTD:       https://en.wikipedia.org/wiki/QOTD
+ - TFTP:       https://en.wikipedia.org/wiki/Trivial_File_Transfer_Protocol
+ - WSDISCO:    https://en.wikipedia.org/wiki/WS-Discovery
+ - COAP:       https://en.wikipedia.org/wiki/Constrained_Application_Protocol
+ - MSSQL:      https://en.wikipedia.org/wiki/Microsoft_SQL_Server
+ - ARMS:       https://en.wikipedia.org/wiki/Apple_Remote_Desktop
+ - PLEX:       https://en.wikipedia.org/wiki/Plex_(software)
+ - NETBIOS:    https://en.wikipedia.org/wiki/NetBIOS
+ - RIPV1:      https://en.wikipedia.org/wiki/Routing_Information_Protocol
+ - SPRAY:      https://en.wikipedia.org/wiki/Denial-of-service_attack#Reflected_attack
+ - MIDDLEBOX:  https://en.wikipedia.org/wiki/Network_middlebox
+ - DBSTRESS:   https://en.wikipedia.org/wiki/SQL_injection
+ - GETBULK:    https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol
+
+[DoS] direct floods:
+ - LOIC:       https://en.wikipedia.org/wiki/Low_Orbit_Ion_Cannon
+ - LORIS:      https://en.wikipedia.org/wiki/Slowloris_(software)
+ - SLOWREAD:   https://en.wikipedia.org/wiki/Slowloris_(software)
+ - GOLDENEYE:  https://en.wikipedia.org/wiki/Denial-of-service_attack#Application-layer_attacks
+ - RAPIDRESET: https://en.wikipedia.org/wiki/HTTP/2
+ - UFOSYN:     https://en.wikipedia.org/wiki/SYN_flood
+ - XMAS:       https://en.wikipedia.org/wiki/Christmas_tree_packet
+ - NUKE:       https://en.wikipedia.org/wiki/Sockstress
+ - UFOACK:     https://en.wikipedia.org/wiki/Denial-of-service_attack
+ - UFORST:     https://en.wikipedia.org/wiki/TCP_reset_attack
+ - FINFLOOD:   https://en.wikipedia.org/wiki/Transmission_Control_Protocol#Connection_termination
+ - DROPER:     https://en.wikipedia.org/wiki/IP_fragmentation_attack
+ - OVERLAP:    https://en.wikipedia.org/wiki/IP_fragmentation_attack#Overlapping_fragment_attack
+ - PINGER:     https://en.wikipedia.org/wiki/Ping_flood
+ - UFOUDP:     https://en.wikipedia.org/wiki/UDP_flood_attack
+ - SACKPANIC:  https://en.wikipedia.org/wiki/Transmission_Control_Protocol
+ - RUDY:       https://en.wikipedia.org/wiki/R-U-Dead-Yet
+ - PIPELINE:   https://en.wikipedia.org/wiki/HTTP_pipelining
 
 All ways could be combined, so UFONet can attack DDoS and DoS, at the same time.
 
@@ -343,29 +342,6 @@ To check your version you should launch:
 This will update the tool automatically removing all files from old package.
 
 ###############################
-# Generating a 'Blackhole'
-###############################
-
-UFONet has some P2P options to share/keep 'zombies' with other 'motherships'.
-      
-  * Setup web server with a folder "ufonet", this folder should be: 
-
-    - located in /var/www/ufonet (default debian/ubuntu install)
-    - owned by the user running the blackhole
-    - accessible with http://your-ip/ufonet/
-
-  * Start the blackhole with: ./ufonet --blackhole (or python2 blackhole.py)
-
-  * Anyone wanting to connect to your server needs to set the --up-to/--down-from 
-    to the ip address of your webserver...
-
-  [!]WARNING : this *ADVANCED* function is *NOT* secure, proceed if you really want to.
-
-To start a new 'blackhole' launch:
-
-       ./ufonet --blackhole
-
-###############################
 # GUI/Web Interface
 ###############################
 
@@ -376,28 +352,32 @@ To launch it use:
 
       ./ufonet --gui
 
-This will open a tab on your default browser with all features of the tool and some 'extra' options:
+This will open a tab on your default browser with the "Command Deck" (War Room), a
+single-panel interface wired to the core:
 
- - SHIP.NEWS: Allows to read last "news" published by a "mothership"
- - SHIP.MISSIONS: Allows to read last "missions" published by a "mothership"
- - SHIP.STATS: Allows to review statistics from your "spaceship"
- - SHIP.RANKING: Allows to check your "ranking" position
- - SHIP.LINKS: Allows to review links published by a "mothership"
- - SHIP.STREAMS: Allows to review streams (video/audio/live) published by a "mothership"
- - SHIP.TV: Allows to play videos published by a "mothership"
- - SHIP.GAMES: Allows to review games from your "spaceship"
- - SHIP.BROWSER: Allows to navigate/surf the Internet from a sandbox
- - SHIP.WARPS: Allows to interact with a "mothership" to download/upload "zombies"
- - GLOBAL.BOARD: Allows to send/receive messages to/from a "mothership" (a forum)
- - GLOBAL.GRID: Allows to review statistics from other "spaceships"
- - GLOBAL.WARGAMES: Allows to propose and join some real "wargames"
- - GLOBAL.RADAR: Allows to review locations published by other "motherships"
- - GLOBAL.NEWS: Allows to read news related to UFONet
- - [...]
+ - BOTNET: world map plotting your "mothership" and the army locations
+ - ATTACK: launch any weapon of the arsenal against a target (with a pre-flight check)
+ - EXPLORE: research + inspect a target, and harvest new "zombies" from web archives
+ - MOTHERSHIP STATS: live statistics and arsenal status of your "spaceship"
+ - COMMS: an interactive shell to drive the core by command
 
 ###############################
 # Timelog
 ###############################
+
+--------------------------
+30.11.2026 : v.2.1 (W4Rr00M!)
+--------------------------
+ + GUI fully redesigned: single-panel "Command Deck"
+ + Arsenal: 4 new Extra Attacks -> SACKPANIC, GETBULK, RUDY, PIPELINE (40 total)
+ + GeoIP moved to keyless .mmdb data (DB-IP Lite, Creative Commons, self-hosted)
+ + Installer now builds an isolated virtualenv (no system-wide --break-system-packages)
+ + Operator public-IP check hardened: OpenDNS -> Cloudflare -> Google DNS before any HTTP service
+ + Code: CLI/config split into config.py + settings.py
+ + Zombie 'harvesting' from web archives ('--harvest')
+ + Targets may now include a port (e.g. http://host:8080/)
+ + New '--rps' flag: cap requests-per-second on each round
+ + New '--ai-agent' flag: prints capability context for AI agents
 
 --------------------------
 20.05.2026 : v.2.0 (R3DST4R!)

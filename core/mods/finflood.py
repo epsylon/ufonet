@@ -9,6 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
+from core._target import target_host_port
 import sys, random, socket
 from urllib.parse import urlparse
 try:
@@ -41,18 +42,13 @@ def ripperize(ip, sport, rounds):
                 print("[Info] [AI] [RIPPER] FIN flux ["+str(n)+"] from ["+src_ip+"] -> [HIT!]")
             except Exception:
                 print("[Error] [AI] [RIPPER] Failed FIN flux ["+str(n)+"]")
-    except:
+    except Exception:
         print("[Error] [AI] [RIPPER] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class FINFLOOD(object):
     def attacking(self, target, rounds):
         print("[Info] [AI] TCP FIN flood (RIPPER) is ready to fire: [", rounds, "fluxes ]")
-        port = 80
-        if target.startswith('http://'):
-            target = target.replace('http://','')
-        elif target.startswith('https://'):
-            target = target.replace('https://','')
-            port = 443
+        target, port = target_host_port(target)
         if '/' in target:
             target = target.split('/', 1)[0]
         if ':' in target:

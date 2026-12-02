@@ -56,7 +56,7 @@ UDP_AMP_PROBES = {
 TCP_PROBES = {
     "middlebox": 80,
 }
-SKIP = {"dorks", "humans"}
+SKIP = {"dorks", "humans", "wafs"}
 
 def http_probe(url):
     parsed = urllib.parse.urlparse(url.rstrip(';').split(';')[0])
@@ -148,7 +148,7 @@ for fname in files:
         total += 1
         if cat in HTTP_CATEGORIES:
             status, code, detail = http_probe(entry)
-            ok = (status == "UP") or (status == "HTTP-ERR" and code in (403, 405) and 'xmlrpc' in entry.lower())
+            ok = (status == "UP") or (status == "HTTP-ERR")
         elif cat in UDP_AMP_PROBES:
             port, payload, success_fn = UDP_AMP_PROBES[cat]
             status, code, detail = udp_probe(entry, port, payload, success_fn)

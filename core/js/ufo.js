@@ -108,7 +108,7 @@ function Doll(name){
 	    maxHeight: 50})
 	var popupcontent = "<b>"+this.name+"</b>"
 	    +"<br />-------------<br />"        
-	    +"Localisation: "+this.city+"/"+this.country
+	    +"Place: "+this.city+"/"+this.country
 	    +"<br/>"
 	    +"IP: "+this.ip+"<br/>"
 	    +"Hostname: "+this.hostname+"<br/>"
@@ -169,7 +169,7 @@ function zombieEntry(name,data){
 	    maxHeight: 50})
 	var popupcontent = "<b>"+this.name+"</b>"
             +"<br />-------------<br />"        
-            +"Localisation: "+this.city+"/"+this.country+"<br/>"
+            +"Place: "+this.city+"/"+this.country+"<br/>"
             +"IP: "+this.ip+"<br/>"
             +"Hostname: "+this.hostname+"<br/>"
             +"ASN: "+this.asn+"<br/>"
@@ -307,10 +307,13 @@ function  Herd(){
 }
 
 // jquery shortcuts
+var _ufomsg_seen = {}
 function ufomsg(msg){
-    if ($('#ufomsg').html().indexOf(msg) == -1){
+    if (!_ufomsg_seen[msg]){
+	_ufomsg_seen[msg] = true
 	$('#ufomsg').append(msg+"<br/>\n")
 	$('#ufomsg_last').html(msg)
+	try{ if(typeof _log==='function'){ _log(msg); } }catch(e){}
     }
 }
 
@@ -378,29 +381,38 @@ function initMap (targetdoll=false) {
 	doll=targetdoll
     }
     index = 0
-    osm_sat = L.tileLayer('http://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png')
+    // base maps: country outlines from bundled WORLD_GEO
+    function worldStyle(land, border){ return {color:border, weight:1, fillColor:land, fillOpacity:1} }
+    var warMap   = L.geoJson(WORLD_GEO, {style: worldStyle('#1a0a0a', '#ff2a2a')})
+    var darkMap  = L.geoJson(WORLD_GEO, {style: worldStyle('#16241e', '#2f5d4a')})
+    var lightMap = L.geoJson(WORLD_GEO, {style: worldStyle('#f3efe6', '#b2a994')})
     map = L.map('map',{
 	minZoom: 2,
 	maxZoom: 7,
 	zoomControl:false,
-	layers: [osm_sat]
+	layers: [warMap]
     });
     if (typeof latlong !== 'undefined') {
-	map.setView(latlong[index], 1)
+	map.setView(latlong[index], 2)
     }
     else{
-	map.setView(new L.LatLng(0,0), 1)
+	map.setView(new L.LatLng(20,0), 2)
     }
-    osm_sat.addTo(map)
     var baseMaps = {
-	"Light": osm_sat,
+	"War": warMap,
+	"Dark": darkMap,
+	"Light": lightMap,
     }
     //  initializing controls:
     new L.control.layers(baseMaps, null, {collapsed:false}).addTo(map)
+    // ocean (map background) follows the selected base
+    function setOcean(name){ document.getElementById('map').style.background = (name=='Light') ? '#cdd8da' : (name=='War' ? '#140808' : '#0a0e0c') }
+    map.on('baselayerchange', function(e){ setOcean(e.name) })
+    setOcean('War')
     new L.Control.Zoom({position: 'topright'}).addTo(map)
     map.scrollWheelZoom.disable()
     map.addControl(new UfoControlClass())
-    $('.ufo_msg_div').html("<h2 style='text-align:right'>Map Console <a href=\"#\" id='showMsg'>[+]</a> <a href=\"#\" id='hideMsg'>[-]</a></h2><div id='ufomsg'>[Info] [AI] [Control] Locating zombies... -> [Waiting!]<br/><br/></div><div id='ufomsg_last'>[Info] [AI] [Control] Locating zombies.... -> [Waiting!]<br/></div>")
+    $('.ufo_msg_div:not(#log)').html("<h2 style='text-align:right'>Map Console <a href=\"#\" id='showMsg'>[+]</a> <a href=\"#\" id='hideMsg'>[-]</a></h2><div id='ufomsg'></div><div id='ufomsg_last'>[Info] [AI] [Control] Locating zombies... -> [Waiting!]<br/></div>")
     map.addControl(new UfoTitleClass())
     $(".ufo_title_div").html('<div id="status"><h2><font color="red">Zombies:</font></h2><center><h3><font color="green" size="9px"><b>'+total_zombies+'</b></font></h3></center></div>');
     map.addControl(new UfoErrorClass())

@@ -9,6 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
+from core._target import target_host_port
 import socket, ssl, time, random, sys
 from urllib.parse import urlparse
 
@@ -73,12 +74,7 @@ def tractorize(host, port, rounds, hold=30):
 class SLOWREAD(object):
     def attacking(self, target, rounds):
         print("[Info] [AI] Slow Read (TRACTOR) is ready to fire: [", rounds, "beams ]")
-        port = 80
-        if target.startswith('http://'):
-            target = target.replace('http://','')
-        elif target.startswith('https://'):
-            target = target.replace('https://','')
-            port = 443
+        target, port = target_host_port(target)
         if '/' in target:
             target = target.split('/', 1)[0]
         if ':' in target:

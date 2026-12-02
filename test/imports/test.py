@@ -6,7 +6,7 @@ MODULES = [
     "core.main", "core.options", "core.webgui", "core.zombie", "core.herd",
     "core.doll", "core.ajaxmap", "core.randomip", "core.update", "core._ensure",
     "core.tools.abductor", "core.tools.inspector", "core.tools.ufoscan",
-    "core.tools.crypter", "core.tools.blackhole", "core.tools.grider",
+    "core.tools.crypter",
     "core.mods.loic", "core.mods.loris", "core.mods.ufosyn", "core.mods.spray",
     "core.mods.smurf", "core.mods.xmas", "core.mods.nuke", "core.mods.tachyon",
     "core.mods.monlist", "core.mods.sniper", "core.mods.ufoack", "core.mods.uforst",

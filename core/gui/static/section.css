@@ -1,0 +1,52 @@
+/*
+This file is part of the UFONet project, https://ufonet.03c8.net
+Copyright (c) 2013/2026 | psy <epsylon@riseup.net>
+UFONet Command Deck (W4Rr00M) - theme for the legacy section pages
+*/
+body{background:#04060a !important;color:#8fdcb6 !important;font-family:'Consolas','DejaVu Sans Mono','Liberation Mono',monospace !important}
+a,a:hover,a:visited{color:#ff3b3b !important}
+font{color:#8fdcb6 !important}
+input,textarea,select{background:rgba(8,18,16,.9) !important;color:#8fdcb6 !important;border:1px solid rgba(57,255,20,.28) !important;font-family:monospace !important}
+button:not([style*='red']):not([style*='255']),input[type=button]:not([style*='red']),input[type=submit]:not([style*='red']){background:rgba(57,255,20,.12) !important;color:#eafff2 !important;border:1px solid #39ff14 !important;cursor:pointer;font-family:monospace !important}
+hr{border:0;border-top:1px solid rgba(57,255,20,.28) !important}
+.ringMenu{display:none !important}
+h1,h2,h3,h4,b,u{color:#6effb0 !important}
+table,td,th{color:#8fdcb6 !important}
+a[style*='red']{color:#ff2a2a !important;text-decoration:underline #ff2a2a !important}
+
+.streamgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;margin:14px auto;max-width:1120px}
+.streamcard{display:flex;flex-direction:column;text-decoration:none !important;color:#8fdcb6 !important;border:1px solid rgba(57,255,20,.28);background:rgba(8,18,16,.6);overflow:hidden}
+.streamcard:hover{border-color:#39ff14 !important;box-shadow:0 0 14px rgba(57,255,20,.2)}
+.streamcard .sthumb{position:relative;aspect-ratio:16/9;background:#0a0e0c;display:block;overflow:hidden}
+.streamcard .sthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.streamcard .splay{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:34px;color:rgba(255,255,255,.9);text-shadow:0 0 10px #000}
+.streamcard:hover .splay{color:#39ff14 !important}
+.streamcard .stitle{padding:8px 10px 2px;font-size:13px;color:#eafff2 !important;line-height:1.3}
+.streamcard .sdate{padding:0 10px 9px;font-size:11px;color:#4f7a66 !important}
+.streamcard.locked{padding:14px;font-size:12px;color:#ff6a4a !important;border-color:rgba(255,48,48,.4)}
+.streamcard.playing .splay{display:none}
+.streamcard.playing{grid-column:1/-1}
+.streamcard.playing .sthumb{aspect-ratio:16/9}
+.tvcard .sthumb{background:radial-gradient(circle at 50% 45%,rgba(57,255,20,.1),#0a0e0c)}
+.tvcard .splay{color:#39ff14}
+
+.alienfeed{max-width:680px;margin:14px auto;display:flex;flex-direction:column;gap:10px;text-align:left}
+.alienfeed .post{display:flex;gap:12px;padding:12px 14px;border:1px solid rgba(57,255,20,.22);background:rgba(8,18,16,.55)}
+.alienfeed .post.pin{border-color:#39ff14;box-shadow:inset 0 0 18px rgba(57,255,20,.12)}
+.alienfeed .post.err{opacity:.45;border-color:rgba(255,48,48,.3)}
+.alienfeed .pav{width:46px;height:46px;flex:0 0 46px;object-fit:cover;border:1px solid rgba(57,255,20,.3);border-radius:50%;background:#0a0e0c}
+.alienfeed .pbody{flex:1;min-width:0}
+.alienfeed .phead{font-size:12px;margin-bottom:4px}
+.alienfeed .pname{color:#6effb0 !important}
+.alienfeed .phandle{color:#ff3b3b !important}
+.alienfeed .pdate{color:#4f7a66 !important}
+.alienfeed .ptext{color:#eafff2 !important;font-size:13px;line-height:1.45;word-wrap:break-word;overflow-wrap:anywhere}
+.alienfeed .ptext a{color:#ff3b3b !important}
+.alienfeed .feedend{text-align:center;color:#4f7a66;font-size:11px;letter-spacing:2px;padding:6px}
+.bhline{padding:4px 8px;border-bottom:1px solid rgba(57,255,20,.15);font-size:13px}
+.tvstage{position:sticky;top:0;z-index:6;background:#04070d;border:1px solid rgba(57,255,20,.28);padding:12px;margin:0 auto 14px;text-align:center}
+.tvstage #tvplayer{width:100%;max-width:760px;height:auto;background:#000;display:block;margin:0 auto;border:1px solid rgba(57,255,20,.2)}
+.tvgrid .streamcard .sthumb{aspect-ratio:auto;height:60px;display:flex;align-items:center;justify-content:center}
+.tvgrid .streamcard .splay{position:static;font-size:22px}
+.tvstage .tvhint{font-size:11px;letter-spacing:2px;color:#39ff14;text-shadow:0 0 6px #39ff14}
+.streamcard.playing{border-color:#39ff14 !important;box-shadow:0 0 14px rgba(57,255,20,.3)}

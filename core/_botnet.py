@@ -48,7 +48,7 @@ def load_botnet_file(path):
     return entries, False, all_placeholder
 
 GUIDANCE = {
-    "open-redirect": "Find real 'zombies' via dorking: ./ufonet -s 'page.php?url='  (or --auto-search / --sd botnet/dorks.txt)",
+    "open-redirect": "Find real 'zombies' by harvesting: ./ufonet --harvest 'site.com'",
     "dns":           "Use any public open DNS resolver (1.1.1.1, 8.8.8.8) or a known recursive server in your scope.",
     "ntp":           "Use pool.ntp.org, time.cloudflare.com, time.google.com, or a misconfigured NTPv2 server in your scope.",
     "snmp":          "Scan UDP/161 in your authorized scope (community='public'). Dorking will NOT find these.",

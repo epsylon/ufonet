@@ -73,7 +73,7 @@ class Cipher(object):
     def decrypt(self):
         try:
             iv_ciphertext_mac = base64.b64decode(self.text)
-        except:
+        except Exception:
             try:
                 padding = len(self.text) % 4
                 if padding == 1:

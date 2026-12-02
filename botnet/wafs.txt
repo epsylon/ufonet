@@ -1,0 +1,164 @@
+Cloudflare|server|cloudflare
+Cloudflare|cf-ray|
+Cloudflare|cf-cache-status|
+Cloudflare|cf-connecting-ip|
+Cloudflare|expect-ct|cloudflare
+Cloudflare|set-cookie|__cfduid|__cf_bm|cf_clearance|__cflb
+Akamai|server|AkamaiGHost|AkamaiNetStorage
+Akamai|x-akamai-request-id|
+Akamai|x-akamai-transformed|
+Akamai|x-akamai-staging|
+Akamai Bot Manager|set-cookie|ak_bmsc|bm_sz|bm_mi|_abck
+Akamai Kona|x-akamai-session-info|
+AWS CloudFront|via|CloudFront
+AWS CloudFront|x-amz-cf-id|
+AWS CloudFront|x-amz-cf-pop|
+AWS WAF|x-amzn-requestid|
+AWS WAF|x-amzn-trace-id|
+AWS WAF|x-amz-apigw-id|
+AWS WAF|x-amzn-errortype|
+Fastly|via|\bfastly\b
+Fastly|x-served-by|cache-
+Fastly|x-fastly-request-id|
+Fastly|fastly-debug-digest|
+Imperva (Incapsula)|x-iinfo|
+Imperva (Incapsula)|x-cdn|incapsula|imperva
+Imperva (Incapsula)|server|incapsula
+Imperva (Incapsula)|set-cookie|incap_ses|visid_incap|nlbi_
+Imperva SecureSphere|server|SecureSphere
+Sucuri|server|Sucuri
+Sucuri|x-sucuri-id|
+Sucuri|x-sucuri-cache|
+Sucuri|x-sucuri-block|
+ModSecurity|server|mod_security|modsecurity|NOYB
+ModSecurity|x-mod-security|
+NAXSI|server|naxsi
+NAXSI|x-data-origin|naxsi
+Barracuda|set-cookie|barra_counter_session|BNI__BARRACUDA|BNI_persistence
+Barracuda|server|Barracuda
+Fortinet FortiWeb|set-cookie|FORTIWAFSID
+Fortinet FortiWeb|server|FortiWeb
+Fortinet FortiGate|set-cookie|FGTServer|FortiGate
+Citrix NetScaler|set-cookie|ns_af|citrix_ns_id|NSC_|NSJSESSIONID
+Citrix NetScaler|via|NS-CACHE
+Citrix NetScaler|server|NetScaler
+F5 BIG-IP ASM|set-cookie|BIGipServer|^TS[0-9a-f]{6,}
+F5 BIG-IP ASM|server|BigIP|BIG-IP
+F5 BIG-IP ASM|x-wa-info|
+F5 TrafficShield|set-cookie|ASINFO=
+F5 FirePass|set-cookie|F5_fire|MRHSession
+Wallarm|server|nginx-wallarm
+Radware AppWall|x-sl-compstate|
+Radware AppWall|server|Radware
+Radware AppWall|x-rdwr-|
+DDoS-Guard|server|ddos-guard
+Qrator|server|QRATOR
+Reblaze|set-cookie|rbzid
+Reblaze|server|reblaze
+StackPath / MaxCDN|server|StackPath|MaxCDN|NetDNA
+StackPath / MaxCDN|x-hw|
+Signal Sciences|x-sigsci-requestid|
+Signal Sciences|x-sigsci-agentresponse|
+Signal Sciences|server|SigSci
+Perimeterx|set-cookie|_px|_pxvid|pxcts
+Perimeterx|x-px|
+Distil Networks|x-distil-cs|
+Distil Networks|server|distil
+DataDome|set-cookie|datadome
+DataDome|x-datadome|
+DataDome|server|DataDome
+Alibaba AliYunDun|set-cookie|aliyungf_tc
+Alibaba AliYunDun|server|Tengine/
+Yundun|server|YUNDUN
+Yundun|x-cache|YUNDUN
+Baidu Yunjiasu|server|Yunjiasu
+Tencent Cloud WAF|server|tencent
+Tencent Cloud WAF|set-cookie|tc_waf
+Safedog|x-powered-by|WAF/2.0
+Safedog|server|Safedog
+Safedog|set-cookie|safedog
+Yunsuo|set-cookie|yunsuo_session
+Anquanbao|x-powered-by-anquanbao|
+NSFOCUS|server|NSFocus
+360 WangZhanBao|x-powered-by-360wzb|
+360 WangZhanBao|wzws-ray|
+Jiasule|set-cookie|jsluid
+Jiasule|server|jiasule
+Qiniu|x-qiniu-cdn|
+Qiniu|server|qiniu
+West263 CDN|x-cache|West263|WT263CDN
+Comodo cWatch|server|Protected by COMODO
+BinarySec|server|BinarySec
+BinarySec|x-binarysec-via|
+BinarySec|x-binarysec-nocache|
+BlockDoS|server|BlockDoS
+Bluedon|server|BDWAF
+CdnNS AppGW|server|CdnNsWAF
+ChinaCache|powered-by-chinacache|
+DenyAll|set-cookie|sessioncookie
+DOSarrest|server|DOSarrest
+DOSarrest|x-dis-request-id|
+Greywizard|server|greywizard
+Greywizard|x-greywizard|
+HyperGuard|set-cookie|ODSESSION=
+IBM DataPower|x-backside-transport|
+Imunify360|server|imunify360
+Instart DX|x-instart-request-id|
+Mission Control Shield|server|Mission Control Application Shield
+NemesidaWAF|server|NemesidaWAF
+NetContinuum|set-cookie|NCI__SessionId
+Newdefend|server|NewDefend
+NexusGuard|server|NexusGuard
+NGENIX|server|NGENIX
+OnMessage Shield|x-engine|onMessage Shield
+PentaWAF|server|PentaWAF
+PowerCDN|via|PowerCDN
+Profense|server|Profense
+Profense|set-cookie|PLBSID
+Safe3|x-powered-by|Safe3WAF
+Safe3|server|Safe3 Web Firewall
+SEnginx|server|SENGINX
+ServerDefender VP|x-serverdefendervp|
+SiteGuard|x-powered-by|SiteGuard
+Sitelock TrueShield|server|TrueShield
+SonicWall|server|SonicWALL
+USP Secure Entry|server|Secure Entry Server
+Varnish (front)|via|varnish
+Varnish (front)|x-varnish|
+VirusDie|x-virusdie|
+VirusDie|server|virusdie
+Webknight|server|WebKnight
+WebSEAL|server|WebSEAL
+Wordfence|set-cookie|wfvt_|wordfence_verifiedHuman
+Xuanwudun|server|XUANWUDUN
+Yxlink|server|Yxlink
+Yxlink|set-cookie|yx_ci_session
+Zenedge|server|ZENEDGE
+Zenedge|x-zen-fury|
+ZScaler|x-zscaler|
+ZScaler|server|ZScaler
+Edgecast (Verizon)|server|ECS|ECAcc|ECD
+Edgecast (Verizon)|x-ec-custom-error|
+Google Cloud / GFE|via|\bGoogle\b
+Google Cloud / GFE|server|\bGFE/
+Microsoft Azure|x-azure-ref|
+Microsoft Azure|x-msedge-ref|
+Azure Front Door|x-azure-fdid|
+KeyCDN|server|KeyCDN
+KeyCDN|x-edge-location|
+Bunny.net|server|BunnyCDN
+Bunny.net|cdn-pullzone|
+CDN77|server|CDN77
+OVH / EdgeCDN|server|OVH
+OVH / EdgeCDN|x-iplb-instance|
+Section.io|x-section-cache|
+Netlify|server|Netlify
+Netlify|x-nf-request-id|
+Vercel|server|Vercel
+Vercel|x-vercel-id|
+Microsoft IIS ARR|x-powered-by|ARR
+Azion|server|Azion
+Cloudbric|server|Cloudbric
+SiteGround|x-proxy-cache|sgcache
+Airlock|set-cookie|AL_SESS|AL_LB
+Approach|server|Approach

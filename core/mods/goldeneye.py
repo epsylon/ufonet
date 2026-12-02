@@ -54,7 +54,7 @@ def meteorize(self, target, rounds, proxy):
                 print("[Info] [AI] [METEOR] Strike ["+str(n)+"] -> [HIT!]")
             except Exception:
                 print("[Error] [AI] [METEOR] Failed strike ["+str(n)+"]")
-    except:
+    except Exception:
         print("[Error] [AI] [METEOR] Failing to engage... -> Is still target online? -> [Checking!]")
 
 class GOLDENEYE(object):

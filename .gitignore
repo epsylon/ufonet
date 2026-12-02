@@ -3,10 +3,13 @@ __pycache__/
 *.swp
 *.swo
 *~
-.DS_Store
 *.tmp
 *.log
 test/results/
 core/json/
 core/txt/shipname.txt
+maps/*.mmdb
+maps/*.dat
 release/
+venv/
+.venv/

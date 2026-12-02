@@ -1,40 +1,49 @@
 #!/usr/bin/env python3
-"""ufoscan.scan: a None response counts as a closed port; a SYN-ACK counts as open (Python 3 fix)."""
+"""ufoscan.scan: a batch sr() maps SYN-ACK (0x12) -> open port, RST-ACK (0x14) -> closed; no reply -> neither."""
 import sys
 from core.tools import ufoscan
 
 err = []
 
-class FakeSelf:
-    pass
+class FakeTCP:
+    def __init__(self, dport=0, sport=0, flags=0):
+        self.dport = dport
+        self.sport = sport
+        self.flags = flags
 
-orig_sr1 = ufoscan.sr1
+class FakePkt:
+    def __init__(self, tcp):
+        self._tcp = tcp
+    def haslayer(self, layer):
+        return True
+    def getlayer(self, layer):
+        return self._tcp
+
+def probe(dport):
+    return FakePkt(FakeTCP(dport=dport, sport=40000))
+
+def reply(flags):
+    return FakePkt(FakeTCP(flags=flags))
+
 orig_sr = ufoscan.sr
+orig_send = ufoscan.send
 try:
-    # 1) resp is None -> closed increments, no open port
-    ufoscan.sr1 = lambda *a, **k: None
-    openp, closed = ufoscan.scan(FakeSelf(), "203.0.113.5", 80, [], 0)
-    if closed != 1:
-        err.append(f"None response: closed={closed}, expected 1")
-    if openp:
-        err.append(f"None response should not open a port: {openp}")
+    ufoscan.send = lambda *a, **k: None
 
-    # 2) SYN-ACK (flags 0x12) -> open port recorded
-    class FakeTCP:
-        flags = 0x12
-    class FakeResp:
-        def haslayer(self, layer):
-            return True
-        def getlayer(self, layer):
-            return FakeTCP()
-    ufoscan.sr1 = lambda *a, **k: FakeResp()
-    ufoscan.sr = lambda *a, **k: None
-    openp, closed = ufoscan.scan(FakeSelf(), "203.0.113.5", 80, [], 0)
-    if 80 not in openp:
-        err.append(f"SYN-ACK should open port 80: {openp}")
+    ufoscan.sr = lambda *a, **k: ([(probe(80), reply(0x12)), (probe(22), reply(0x14))], [(probe(81), None)])
+    openp, closed = ufoscan.scan("203.0.113.5", [22, 80, 81])
+    if openp != [80]:
+        err.append(f"SYN-ACK should open only port 80: {openp}")
+    if closed != 1:
+        err.append(f"RST-ACK should count one closed: {closed}")
+
+    ufoscan.sr = lambda *a, **k: ([], [(probe(80), None)])
+    openp, closed = ufoscan.scan("203.0.113.5", [80])
+    if openp or closed:
+        err.append(f"no reply should open/close nothing: open={openp} closed={closed}")
 finally:
-    ufoscan.sr1 = orig_sr1
     ufoscan.sr = orig_sr
+    ufoscan.send = orig_send
 
 print(f"ufoscan scan: {'OK' if not err else 'FAILED'}")
 for e in err:

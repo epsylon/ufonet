@@ -1,4 +1,4 @@
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui.png "UFONet Welcome")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-0.png "UFONet War Room")
 
 ----------
 
@@ -11,9 +11,6 @@
   UFONet - is a free software, P2P and cryptographic -disruptive toolkit- that allows to perform DoS and DDoS attacks; 
 on the Layer 7 (APP/HTTP) through the exploitation of Open Redirect vectors on third-party websites to act as a botnet 
 and on the Layer3 (Network) abusing the protocol.
-
-  It also works as an encrypted DarkNET to publish and receive content by creating a global client/server network based 
-on a direct-connect P2P architecture.
 
   See these links for more info:
 
@@ -72,6 +69,18 @@ on a direct-connect P2P architecture.
 
    - UFOUDP: 
      https://en.wikipedia.org/wiki/UDP_flood_attack
+     
+   - SACKPANIC: 
+     https://en.wikipedia.org/wiki/Denial-of-service_attack#TCP_SACK_panic_(CVE-2019-11477)
+
+   - GETBULK: 
+     https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol#GetBulk
+
+   - RUDY: 
+     https://en.wikipedia.org/wiki/Slowloris_(computer_security)#RUD.Y
+
+   - PIPELINE: 
+     https://en.wikipedia.org/wiki/HTTP_pipelining
 
    - NUKE: 
      https://en.wikipedia.org/wiki/Sockstress
@@ -132,20 +141,28 @@ on a direct-connect P2P architecture.
 
 #### Installing:
 
-  UFONet runs on many platforms:
-
-  You can try to automatically get all required libraries using (as root):
+  UFONet runs on many platforms. The setup installs its dependencies into an
+  isolated virtualenv ('venv/'), so it never touches your system packages:
 
        python3 setup.py
 
-  For manual installation, run:
+  Then run it with:
 
-       sudo apt-get install -y --no-install-recommends libpython3.12-dev python3-pycurl python3-geoip python3-whois python3-requests libgeoip1 libgeoip-dev
-       python3 -m pip install --upgrade pip --no-warn-script-location --root-user-action=ignore --break-system-packages
-       python3 -m pip install pycurl --upgrade --root-user-action=ignore --break-system-packages
-       python3 -m pip install pygeoip requests urllib3 whois scapy pycryptodomex duckduckgo-search dnspython certifi --ignore-installed --root-user-action=ignore --break-system-packages
+       venv/bin/python3 ufonet
 
-  If any lib is missing at runtime, UFONet 2.0 will try to auto-install it using pip.
+  or activate the environment first:
+
+       source venv/bin/activate
+       ./ufonet
+
+  For a manual installation:
+
+       sudo apt-get install -y --no-install-recommends python3-venv python3-dev libpython3.12-dev gcc libcurl4-openssl-dev libssl-dev
+       python3 -m venv venv
+       venv/bin/python3 -m pip install --upgrade pip
+       venv/bin/python3 -m pip install maxminddb requests urllib3 whois scapy pycryptodomex dnspython certifi pycurl
+
+  If any lib is missing at runtime, UFONet 2.1 will try to auto-install it using pip.
 
   To run the test suite at any time:
 
@@ -162,31 +179,13 @@ in the [LICENSE](./docs/LICENSE) file.
 
 ####  Screenshots (current version!):
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-tools-1.png "UFONet Tools 1")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-1.png "UFONet CLI banner - botnet, dorks, tools")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-tools-2.png "UFONet Tools 2")
-  
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui-shell.png "UFONet GUI Shell")   
-      
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-available-engines.png "UFONet Engines")
-  
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui-init.png "UFONet GUI Init")
-  
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui-help.png "UFONet GUI Help")
-  
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui-board.png "UFONet GUI Board")
-  
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui-botnet.png "UFONet GUI Botnet")
-               
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui-stats.png "UFONet GUI Stats")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-2.png "UFONet CLI banner - 40 weapons & X-Energy")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/r3dst4r/ufonet-gui-attack.png "UFONet GUI Attack")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-3.png "UFONet War Room - EXPLORE (inspect / xray / harvest)")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-kraken-board_small.png "UFONet GUI Board")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-4.png "UFONet War Room - BOTNET tactical map")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-kraken-wargames_small.png "UFONet GUI Wargames")
-
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-gui3_small.png "UFONet GeoMap /deploying/")
-
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-gui4_small.png "UFONet GeoMap /attacking/")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-5.png "UFONet War Room - ATTACK arsenal")
 
