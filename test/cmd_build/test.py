@@ -11,7 +11,8 @@ WEAPONS = ["dbstress", "loic", "loris", "slowread", "goldeneye", "rapidreset", "
            "ufosyn", "xmas", "nuke", "ufoack", "uforst", "droper", "overlap", "pinger", "ufoudp",
            "spray", "smurf", "fraggle", "tachyon", "monlist", "sniper", "memcached", "chargen",
            "cldap", "ssdp", "qotd", "tftp", "wsdisco", "coap", "mssql", "arms", "plex", "netbios",
-           "ripv1", "middlebox", "sackpanic", "getbulk", "rudy", "pipeline"]
+           "ripv1", "middlebox", "sackpanic", "getbulk", "rudy", "pipeline",
+           "httpflood", "slowheaders", "slowbody", "http2burst"]
 
 
 def _run(path_and_query):
@@ -79,6 +80,34 @@ import shlex as _shlex
 inj = harvest_run(domain="evil.com|id")
 must(_shlex.quote("evil.com|id") in inj, "cmd_harvest: shell metachars must be shlex-quoted (no injection)")
 print("[OK] injection: GUI params are shlex-quoted")
+
+# Native duration-bounded HTTP modules must reach the CLI with their
+# mechanism-specific flag names and must not require root.
+r4 = attack_run({"httpflood": "60", "slowheaders": "120",
+                 "slowbody": "120", "http2burst": "60"})
+for _flag in ("--http-flood", "--slow-headers", "--slow-body", "--http2-burst"):
+    must((_flag + " '") in r4, "cmd_attack: missing %s in built command" % _flag)
+must("sudo " not in r4, "cmd_attack: native HTTP modules must NOT require root")
+must("--http-flood '60'" in r4, "cmd_attack: --http-flood value not forwarded")
+must("--http2-burst '60'" in r4, "cmd_attack: --http2-burst value not forwarded")
+print("[OK] attack: native HTTP modules mapped to their CLI flags (non-root)")
+
+# The target parameter must be shell-quoted as well.  The GUI strips ';' and
+# '/' from incoming values and then turns spaces back into slashes, so the
+# expected token is the sanitized payload; an unquoted target would lose its
+# quote characters when the generated command is parsed by the shell.
+evil_target = "http://x'$(id)'"
+sanitized = evil_target.replace(";", " ").replace("/", " ").replace(" ", "/")
+benign = attack_run({"httpflood": "5"}, target="http://127.0.0.1/")
+inj2 = attack_run({"httpflood": "5"}, target=evil_target)
+_benign_tokens = _shlex.split(benign)
+_inj_tokens = _shlex.split(inj2)
+must(len(_benign_tokens) == len(_inj_tokens),
+     "cmd_attack: target metacharacters changed the parsed command (possible injection)")
+must(sanitized in _inj_tokens,
+     "cmd_attack: target must survive as one fully quoted shell token (got %r)"
+     % [t for t in _inj_tokens if "http" in t])
+print("[OK] injection: cmd_attack target is shlex-quoted")
 
 for e in err:
     print("FAIL:", e)

@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """ufoscan.scan: a batch sr() maps SYN-ACK (0x12) -> open port, RST-ACK (0x14) -> closed; no reply -> neither."""
-import sys
+import sys, os
+sys.path.insert(0, os.path.abspath("test"))
+from _lib.deps import require
+
+require("scapy", "the SYN scanner needs the optional scapy package")
+
 from core.tools import ufoscan
 
 err = []

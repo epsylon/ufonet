@@ -10,11 +10,17 @@ class FakeSock:
     def fileno(self):
         return 3
 
-orig_system = nuke.os.system
+    def close(self):
+        pass
+
+class FakeResult:
+    returncode = 0
+
+orig_run = nuke.subprocess.run
 orig_connect = nuke.connect
 orig_sys = nuke.sys
 
-nuke.os.system = lambda cmd: calls.append(cmd)
+nuke.subprocess.run = lambda cmd, **kwargs: (calls.append(cmd) or FakeResult())
 nuke.connect = lambda ip, port: FakeSock()
 nuke.sys = types.SimpleNamespace(platform="win32")  # simulate Windows
 try:
@@ -24,7 +30,7 @@ try:
 except Exception as e:
     err.append(f"nukeize crashed on non-Linux: {type(e).__name__}: {e}")
 finally:
-    nuke.os.system = orig_system
+    nuke.subprocess.run = orig_run
     nuke.connect = orig_connect
     nuke.sys = orig_sys
 

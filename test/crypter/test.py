@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """AES-256 + HMAC-SHA1 encrypt/decrypt round-trip using the actual Cipher API."""
-import sys, base64
+import sys, base64, os
+sys.path.insert(0, os.path.abspath("test"))
+from _lib.deps import require
+
+require("Cryptodome", "the crypter needs the optional pycryptodomex package")
+
 from core.tools.crypter import Cipher
 
 PASSPHRASE = "U-NATi0n!"

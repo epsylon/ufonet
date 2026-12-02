@@ -23,7 +23,8 @@ WEAPONS = ["FRAGGLE", "TACHYON", "MONLIST", "SMURF", "SNIPER",
            "MEMCACHED", "CHARGEN", "CLDAP", "SSDP", "QOTD", "TFTP", "WSDISCO", "COAP", "MSSQL", "ARMS", "PLEX", "NETBIOS", "RIPV1",
            "SPRAY", "MIDDLEBOX", "SACKPANIC", "GETBULK", "DBSTRESS",
            "LOIC", "LORIS", "SLOWREAD", "GOLDENEYE", "RAPIDRESET",
-           "UFOSYN", "XMAS", "NUKE", "UFOACK", "UFORST", "FINFLOOD", "DROPER", "OVERLAP", "PINGER", "UFOUDP", "RUDY", "PIPELINE"]
+           "UFOSYN", "XMAS", "NUKE", "UFOACK", "UFORST", "FINFLOOD", "DROPER", "OVERLAP", "PINGER", "UFOUDP", "RUDY", "PIPELINE",
+           "HTTPFLOOD", "SLOWHEADERS", "SLOWBODY", "HTTP2BURST"]
 
 def extract_tools():
     return len(TOOLS)
@@ -85,6 +86,10 @@ def extra_weapons():
     eweapons += '\n     _> UFOUDP                       * [ DoS] UDP Flooder'
     eweapons += '\n     _> RUDY                         * [ DoS] HTTP Slow POST (R-U-Dead-Yet)'
     eweapons += '\n     _> PIPELINE                     * [ DoS] HTTP Request Pipelining'
+    eweapons += '\n     _> HTTPFLOOD                    * [ DoS] Native HTTP Request Flood'
+    eweapons += '\n     _> SLOWHEADERS                  * [ DoS] Native Partial-Header Exhaustion'
+    eweapons += '\n     _> SLOWBODY                     * [ DoS] Native Slow-POST Body Drip'
+    eweapons += '\n     _> HTTP2BURST                   * [ DoS] Native HTTP/2 Rapid Reset Bursts'
     return eweapons
 
 def electronic_botnet(zombies, droids, ucavs, aliens, rpcs, dnss, ntps, snmps):
@@ -194,6 +199,30 @@ def build_parser():
     group7.add_argument("--no-scan", action="store_true", dest="disablescanner", help="Disable 'Scan shields' round check")
     group7.add_argument("--no-purge", action="store_true", dest="disablepurge", help="Disable 'Zombies purge' round check")
     group7.add_argument("--expire", dest="expire", help="Set expire time for 'Zombies purge' (default: 30)")
+    group7.add_argument("--http-workers", dest="http_workers", type=int, default=32,
+                        help="Native HTTP attack workers (1-512, default: 32)")
+    group7.add_argument("--http-timeout", dest="http_timeout", type=float, default=10.0,
+                        help="Native HTTP connect/request timeout in seconds (default: 10)")
+    group7.add_argument("--http-method", dest="http_method", choices=("GET", "POST"), default="GET",
+                        help="HTTP flood method (default: GET)")
+    group7.add_argument("--http-no-keepalive", action="store_false", dest="http_keepalive",
+                        help="Disable HTTP/1.1 connection reuse in the native flood")
+    group7.add_argument("--http-no-random-params", action="store_false", dest="http_random_params",
+                        help="Disable cache-busting query parameters in the native flood")
+    group7.add_argument("--insecure-tls", action="store_true", dest="insecure_tls",
+                        help="Disable TLS certificate/hostname verification in native attacks")
+    group7.add_argument("--allow-private", action="store_true", dest="allow_private",
+                        help="Allow native attacks against private/loopback targets (lab use only)")
+    group7.add_argument("--slow-headers-interval", dest="slow_headers_interval", type=float, default=15.0,
+                        help="Seconds between partial Slowloris headers (default: 15)")
+    group7.add_argument("--slow-body-length", dest="slow_body_length", type=int, default=100000,
+                        help="Declared slow-POST Content-Length (default: 100000)")
+    group7.add_argument("--slow-body-interval", dest="slow_body_interval", type=float, default=1.0,
+                        help="Seconds between slow-POST body bytes (default: 1)")
+    group7.add_argument("--http2-burst-size", dest="http2_burst_size", type=int, default=50,
+                        help="HTTP/2 streams per rapid-reset burst (default: 50)")
+    group7.add_argument("--http2-burst-delay", dest="http2_burst_delay", type=int, default=0,
+                        help="Milliseconds between HTTP/2 bursts (default: 0)")
     group8 = parser.add_argument_group("*Extra Attack(s)*")
     group8.add_argument("--fraggle", dest="fraggle", help="[DDoS] 'UDP amplification' (ex: --fraggle 101)", metavar="N")
     group8.add_argument("--tachyon", dest="tachyon", help="[DDoS] 'DNS amplification' (ex: --tachyon 101)", metavar="N")
@@ -235,12 +264,41 @@ def build_parser():
     group8.add_argument("--ufoudp", dest="ufoudp", help="[ DoS] 'UDP flood' (ex: --ufoudp 101)", metavar="N")
     group8.add_argument("--rudy", dest="rudy", help="[ DoS] 'HTTP slow POST body' (ex: --rudy 101)", metavar="N")
     group8.add_argument("--pipeline", dest="pipeline", help="[ DoS] 'HTTP request pipelining flood' (ex: --pipeline 101)", metavar="N")
+    group8.add_argument("--http-flood", dest="http_flood", type=int,
+                        help="[ DoS] Native HTTP request flood (duration seconds)", metavar="SEC")
+    group8.add_argument("--slow-headers", dest="slow_headers", type=int,
+                        help="[ DoS] Native partial-header connection exhaustion (duration seconds)", metavar="SEC")
+    group8.add_argument("--slow-body", dest="slow_body", type=int,
+                        help="[ DoS] Native slow-POST body drip (duration seconds)", metavar="SEC")
+    group8.add_argument("--http2-burst", dest="http2_burst", type=int,
+                        help="[ DoS] Native HTTP/2 rapid-reset bursts (duration seconds)", metavar="SEC")
     return parser
 
 def parse_args(user_args=None):
     parser = build_parser()
     options = parser.parse_args(user_args)
-    if (not options.test and not options.testrpc and not options.target and not options.target_list and not options.checktor and not options.testufonet and not options.mod_target and not options.inspect and not options.abduction and not options.update and not options.web and not options.attackme and not options.cryptomsg and not options.shownet and not options.xray and not options.timeline and not options.examples and not options.testoffline and not options.testall and not options.ai_agent and not options.harvest):
+    base_action_selected = any(
+        getattr(options, name, None)
+        for name in (
+            "test", "testrpc", "target", "target_list", "checktor", "testufonet",
+            "mod_target", "inspect", "abduction", "update", "web", "attackme",
+            "cryptomsg", "shownet", "xray", "timeline", "examples", "testoffline",
+            "testall", "ai_agent", "harvest",
+        )
+    )
+    extra_attack_dests = (
+        "fraggle", "tachyon", "monlist", "smurf", "sniper", "memcached",
+        "chargen", "cldap", "ssdp", "qotd", "tftp", "wsdisco", "coap", "mssql",
+        "arms", "plex", "netbios", "ripv1", "spray", "middlebox", "sackpanic",
+        "getbulk", "dbstress", "loic", "loris", "slowread", "goldeneye",
+        "rapidreset", "ufosyn", "xmas", "nuke", "ufoack", "uforst", "finflood",
+        "droper", "overlap", "pinger", "ufoudp", "rudy", "pipeline",
+        "http_flood", "slow_headers", "slow_body", "http2_burst",
+    )
+    extra_attack_selected = any(
+        getattr(options, name, None) is not None for name in extra_attack_dests
+    )
+    if not base_action_selected and not extra_attack_selected:
         print('='*75, "\n")
         print("888     888 8888888888 .d88888b.  888b    888          888    ")
         print("888     888 888        d88P" "Y888b  8888b   888          888    ")

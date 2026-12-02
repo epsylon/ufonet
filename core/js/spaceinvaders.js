@@ -73,18 +73,19 @@ Game.prototype.initialise = function(gameCanvas) {
 Game.prototype.moveToState = function(state) {
  
    //  If we are in a state, leave it.
-   if(this.currentState() && this.currentState().leave) {
-     this.currentState().leave(game);
+   if(this.currentState()) {
+     if(this.currentState().leave) {
+       this.currentState().leave(this);
+     }
      this.stateStack.pop();
    }
    
    //  If there's an enter function for the new state, call it.
    if(state.enter) {
-     state.enter(game);
+     state.enter(this);
    }
  
    //  Set the current state.
-   this.stateStack.pop();
    this.stateStack.push(state);
  };
 
@@ -132,7 +133,7 @@ function GameLoop(game) {
         var dt = 1 / game.config.fps;
 
         //  Get the drawing context.
-        var ctx = this.gameCanvas.getContext("2d");
+        var ctx = game.gameCanvas.getContext("2d");
         
         //  Update if we have an update function. Also draw
         //  if we have a draw function.
@@ -149,7 +150,7 @@ Game.prototype.pushState = function(state) {
 
     //  If there's an enter function for the new state, call it.
     if(state.enter) {
-        state.enter(game);
+        state.enter(this);
     }
     //  Set the current state.
     this.stateStack.push(state);
@@ -160,7 +161,7 @@ Game.prototype.popState = function() {
     //  Leave and pop the state.
     if(this.currentState()) {
         if(this.currentState().leave) {
-            this.currentState().leave(game);
+            this.currentState().leave(this);
         }
 
         //  Set the current state.
@@ -194,7 +195,8 @@ Game.prototype.touchend = function(s) {
 };
 
 Game.prototype.touchmove = function(e) {
-	var currentX = e.changedTouches[0].pageX;
+    if (!e.changedTouches || !e.changedTouches.length) return;
+    var currentX = e.changedTouches[0].pageX;
     if (this.previousX > 0) {
         if (currentX > this.previousX) {
             delete this.pressedKeys[KEY_LEFT];
@@ -275,7 +277,7 @@ GameOverState.prototype.draw = function(game, dt, ctx) {
 
     ctx.font="30px Arial";
     ctx.fillStyle = '#ffffff';
-    ctx.textBaseline="center"; 
+    ctx.textBaseline="middle"; 
     ctx.textAlign="center"; 
     ctx.fillText("Game Over!", game.width / 2, game.height/2 - 40); 
     ctx.font="16px Arial";
@@ -333,8 +335,9 @@ PlayState.prototype.enter = function(game) {
     this.rocketMaxFireRate = this.config.rocketMaxFireRate + 0.4 * limitLevel;
 
     //  Create the invaders.
-    var ranks = this.config.invaderRanks + 0.1 * limitLevel;
-    var files = this.config.invaderFiles + 0.2 * limitLevel;
+    var ranks = Math.floor(this.config.invaderRanks + 0.1 * limitLevel);
+    var files = Math.floor(this.config.invaderFiles + 0.2 * limitLevel);
+    this.invaderFiles = files;
     var invaders = [];
     for(var rank = 0; rank < ranks; rank++){
         for(var file = 0; file < files; file++) {
@@ -363,7 +366,7 @@ PlayState.prototype.update = function(game, dt) {
         this.ship.x += this.shipSpeed * dt;
     }
     if(game.pressedKeys[KEY_SPACE]) {
-        this.fireRocket();
+        this.fireRocket(game);
     }
 
     //  Keep the ship in bounds.
@@ -374,20 +377,22 @@ PlayState.prototype.update = function(game, dt) {
         this.ship.x = game.gameBounds.right;
     }
 
+    var i, invader, rocket, bomb;
+
     //  Move each bomb.
-    for(var i=0; i<this.bombs.length; i++) {
-        var bomb = this.bombs[i];
+    for(i=0; i<this.bombs.length; i++) {
+        bomb = this.bombs[i];
         bomb.y += dt * bomb.velocity;
 
-        //  If the rocket has gone off the screen remove it.
-        if(bomb.y > this.height) {
+        //  If the bomb has gone off the screen remove it.
+        if(bomb.y > game.height) {
             this.bombs.splice(i--, 1);
         }
     }
 
     //  Move each rocket.
     for(i=0; i<this.rockets.length; i++) {
-        var rocket = this.rockets[i];
+        rocket = this.rockets[i];
         rocket.y -= dt * rocket.velocity;
 
         //  If the rocket has gone off the screen remove it.
@@ -399,7 +404,7 @@ PlayState.prototype.update = function(game, dt) {
     //  Move the invaders.
     var hitLeft = false, hitRight = false, hitBottom = false;
     for(i=0; i<this.invaders.length; i++) {
-        var invader = this.invaders[i];
+        invader = this.invaders[i];
         var newx = invader.x + this.invaderVelocity.x * dt;
         var newy = invader.y + this.invaderVelocity.y * dt;
         if(hitLeft == false && newx < game.gameBounds.left) {
@@ -448,11 +453,11 @@ PlayState.prototype.update = function(game, dt) {
     
     //  Check for rocket/invader collisions.
     for(i=0; i<this.invaders.length; i++) {
-        var invader = this.invaders[i];
+        invader = this.invaders[i];
         var bang = false;
 
         for(var j=0; j<this.rockets.length; j++){
-            var rocket = this.rockets[j];
+            rocket = this.rockets[j];
 
             if(rocket.x >= (invader.x - invader.width/2) && rocket.x <= (invader.x + invader.width/2) &&
                 rocket.y >= (invader.y - invader.height/2) && rocket.y <= (invader.y + invader.height/2)) {
@@ -473,8 +478,8 @@ PlayState.prototype.update = function(game, dt) {
 
     //  Find all of the front rank invaders.
     var frontRankInvaders = {};
-    for(var i=0; i<this.invaders.length; i++) {
-        var invader = this.invaders[i];
+    for(i=0; i<this.invaders.length; i++) {
+        invader = this.invaders[i];
         //  If we have no invader for game file, or the invader
         //  for game file is futher behind, set the front
         //  rank invader to game one.
@@ -484,8 +489,9 @@ PlayState.prototype.update = function(game, dt) {
     }
 
     //  Give each front rank invader a chance to drop a bomb.
-    for(var i=0; i<this.config.invaderFiles; i++) {
-        var invader = frontRankInvaders[i];
+    var numFiles = this.invaderFiles || this.config.invaderFiles;
+    for(i=0; i<numFiles; i++) {
+        invader = frontRankInvaders[i];
         if(!invader) continue;
         var chance = this.bombRate * dt;
         if(chance > Math.random()) {
@@ -496,8 +502,8 @@ PlayState.prototype.update = function(game, dt) {
     }
 
     //  Check for bomb/ship collisions.
-    for(var i=0; i<this.bombs.length; i++) {
-        var bomb = this.bombs[i];
+    for(i=0; i<this.bombs.length; i++) {
+        bomb = this.bombs[i];
         if(bomb.x >= (this.ship.x - this.ship.width/2) && bomb.x <= (this.ship.x + this.ship.width/2) &&
                 bomb.y >= (this.ship.y - this.ship.height/2) && bomb.y <= (this.ship.y + this.ship.height/2)) {
             this.bombs.splice(i--, 1);
@@ -508,8 +514,8 @@ PlayState.prototype.update = function(game, dt) {
     }
 
     //  Check for invader/ship collisions.
-    for(var i=0; i<this.invaders.length; i++) {
-        var invader = this.invaders[i];
+    for(i=0; i<this.invaders.length; i++) {
+        invader = this.invaders[i];
         if((invader.x + invader.width/2) > (this.ship.x - this.ship.width/2) && 
             (invader.x - invader.width/2) < (this.ship.x + this.ship.width/2) &&
             (invader.y + invader.height/2) > (this.ship.y - this.ship.height/2) &&
@@ -543,22 +549,23 @@ PlayState.prototype.draw = function(game, dt, ctx) {
     ctx.fillRect(this.ship.x - (this.ship.width / 2), this.ship.y - (this.ship.height / 2), this.ship.width, this.ship.height);
 
     //  Draw invaders.
+    var i;
     ctx.fillStyle = '#006600';
-    for(var i=0; i<this.invaders.length; i++) {
+    for(i=0; i<this.invaders.length; i++) {
         var invader = this.invaders[i];
         ctx.fillRect(invader.x - invader.width/2, invader.y - invader.height/2, invader.width, invader.height);
     }
 
     //  Draw bombs.
     ctx.fillStyle = '#ff5555';
-    for(var i=0; i<this.bombs.length; i++) {
+    for(i=0; i<this.bombs.length; i++) {
         var bomb = this.bombs[i];
         ctx.fillRect(bomb.x - 2, bomb.y - 2, 4, 4);
     }
 
     //  Draw rockets.
     ctx.fillStyle = '#ff0000';
-    for(var i=0; i<this.rockets.length; i++) {
+    for(i=0; i<this.rockets.length; i++) {
         var rocket = this.rockets[i];
         ctx.fillRect(rocket.x, rocket.y - 2, 1, 4);
     }
@@ -589,7 +596,7 @@ PlayState.prototype.keyDown = function(game, keyCode) {
 
     if(keyCode == KEY_SPACE) {
         //  Fire!
-        this.fireRocket();
+        this.fireRocket(game);
     }
     if(keyCode == 80) {
         //  Push the pause state.
@@ -601,7 +608,7 @@ PlayState.prototype.keyUp = function(game, keyCode) {
 
 };
 
-PlayState.prototype.fireRocket = function() {
+PlayState.prototype.fireRocket = function(game) {
     //  If we have no last rocket time, or the last rocket time 
     //  is older than the max rocket rate, we can fire.
     if(this.lastRocketTime === null || ((new Date()).valueOf() - this.lastRocketTime) > (1000 / this.rocketMaxFireRate))
@@ -611,7 +618,9 @@ PlayState.prototype.fireRocket = function() {
         this.lastRocketTime = (new Date()).valueOf();
 
         //  Play the 'shoot' sound.
-        game.sounds.playSound('shoot');
+        if(game && game.sounds) {
+            game.sounds.playSound('shoot');
+        }
     }
 };
 
@@ -780,8 +789,8 @@ function Sounds() {
 Sounds.prototype.init = function() {
 
     //  Create the audio context, paying attention to webkit browsers.
-    context = window.AudioContext || window.webkitAudioContext;
-    this.audioContext = new context();
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    this.audioContext = AudioCtx ? new AudioCtx() : null;
     this.mute = false;
 };
 
@@ -793,14 +802,20 @@ Sounds.prototype.loadSound = function(name, url) {
     //  Create an entry in the sounds object.
     this.sounds[name] = null;
 
+    if(!this.audioContext) {
+        return;
+    }
+
     //  Create an asynchronous request for the sound.
     var req = new XMLHttpRequest();
     req.open('GET', url, true);
     req.responseType = 'arraybuffer';
     req.onload = function() {
-        self.audioContext.decodeAudioData(req.response, function(buffer) {
-            self.sounds[name] = {buffer: buffer};
-        });
+        if((req.status === 200 || req.status === 0) && req.response) {
+            self.audioContext.decodeAudioData(req.response, function(buffer) {
+                self.sounds[name] = {buffer: buffer};
+            }, function() {});
+        }
     };
     try {
       req.send();
@@ -814,7 +829,7 @@ Sounds.prototype.loadSound = function(name, url) {
 Sounds.prototype.playSound = function(name) {
 
     //  If we've not got the sound, don't bother playing it.
-    if(this.sounds[name] === undefined || this.sounds[name] === null || this.mute === true) {
+    if(!this.audioContext || this.sounds[name] === undefined || this.sounds[name] === null || this.mute === true) {
         return;
     }
 
