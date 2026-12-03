@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """XRAY (UFOSCAN): TCP-SYN scan helper builds packets correctly."""
 import sys, os
+sys.path.insert(0, os.path.abspath("test"))
+from _lib.deps import require
+
+require("scapy", "packet-builder checks need the optional scapy package")
 
 err = []
 

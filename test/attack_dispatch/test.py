@@ -3,7 +3,11 @@
 without crashing when scapy.send/sr/sr1 are mocked. Real packet emission needs root
 and is left to the user; this test only validates the dispatch + packet-building.
 """
-import sys, importlib, threading, time
+import sys, os, importlib, threading, time
+sys.path.insert(0, os.path.abspath("test"))
+from _lib.deps import require
+
+require("scapy", "the dispatch checks need the optional scapy package")
 
 err = []
 

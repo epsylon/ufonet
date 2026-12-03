@@ -12,14 +12,37 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 import io, hashlib, re, sys, certifi
 import time, threading, random
 from .randomip import RandomIP
-try:
-    import pycurl
-except ImportError:
-    from core._ensure import ensure
-    if ensure('pycurl') is None:
-        print("\nError importing: pycurl lib. \n\n")
-        sys.exit(2)
-    import pycurl
+
+
+class _LazyPycurl(object):
+    """Defer the pycurl import until the zombie flow really needs it.
+
+    pycurl is only required to drive the 'zombies' (botnet) flow.  Importing
+    it eagerly aborted the whole tool -- including features that do not use
+    it -- when the optional package was missing.
+    """
+
+    _module = None
+
+    def _load(self):
+        if self._module is None:
+            try:
+                import pycurl as module
+            except ImportError:
+                from core._ensure import ensure
+                if ensure('pycurl') is None:
+                    raise RuntimeError(
+                        "pycurl is required for the zombie (botnet) flow"
+                    )
+                import pycurl as module
+            self._module = module
+        return self._module
+
+    def __getattr__(self, name):
+        return getattr(self._load(), name)
+
+
+pycurl = _LazyPycurl()
 
 class Zombie: # class representing a zombie
     # constructor: function to construct a zombie 

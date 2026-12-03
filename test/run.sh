@@ -30,30 +30,42 @@ Y88b. .d88P 888       Y88b. .d88P 888   Y8888 Y8b.     Y88b.
 BANNER
 PASS=0; FAIL=0; SKIP=0
 FAILED=()
+SKIPPED=()
 START=$(date +%s)
+TEST_TIMEOUT="${TEST_TIMEOUT:-120}"
 for d in "$TEST_DIR"/*/; do
     name="$(basename "$d")"
     case "$name" in
-        results|_lib|fixtures) continue ;;
+        results|_lib|fixtures|__pycache__) continue ;;
     esac
-    script=""
-    if [ -f "$d/test.py" ]; then script="python3 $d/test.py"; fi
-    if [ -f "$d/test.sh" ]; then script="bash $d/test.sh"; fi
-    if [ -z "$script" ]; then
+    script=()
+    if [ -f "$d/test.py" ]; then script=(python3 "$d/test.py"); fi
+    if [ -f "$d/test.sh" ]; then script=(bash "$d/test.sh"); fi
+    if [ ${#script[@]} -eq 0 ]; then
         SKIP=$((SKIP+1))
         echo "[SKIP] $name (no test.py / test.sh)"
         continue
     fi
     log="$TEST_DIR/results/${name}.log"
     t0=$(date +%s)
-    if $script > "$log" 2>&1; then
+    if timeout "$TEST_TIMEOUT" "${script[@]}" > "$log" 2>&1; then
         t=$(( $(date +%s) - t0 ))
-        echo "[PASS] $name (${t}s)"
-        PASS=$((PASS+1))
+        if grep -q '^SKIP:' "$log"; then
+            echo "[SKIP] $name (${t}s, optional dependency unavailable)"
+            SKIP=$((SKIP+1))
+            SKIPPED+=("$name")
+        else
+            echo "[PASS] $name (${t}s)"
+            PASS=$((PASS+1))
+        fi
     else
         rc=$?
         t=$(( $(date +%s) - t0 ))
-        echo "[FAIL] $name (${t}s, rc=$rc) -> $log"
+        if [ "$rc" -eq 124 ]; then
+            echo "[FAIL] $name (${t}s, timed out after ${TEST_TIMEOUT}s) -> $log"
+        else
+            echo "[FAIL] $name (${t}s, rc=$rc) -> $log"
+        fi
         FAIL=$((FAIL+1))
         FAILED+=("$name")
     fi
@@ -62,8 +74,12 @@ END=$(date +%s)
 TOTAL=$((END-START))
 echo "======================================================="
 echo "  PASS=$PASS  FAIL=$FAIL  SKIP=$SKIP  TOTAL_TIME=${TOTAL}s"
+if [ ${#SKIPPED[@]} -gt 0 ]; then
+    echo "  SKIPPED: ${SKIPPED[*]}"
+fi
 if [ ${#FAILED[@]} -gt 0 ]; then
     echo "  FAILED: ${FAILED[*]}"
 fi
 echo "======================================================="
-exit $FAIL
+[ "$FAIL" -eq 0 ] || exit 1
+exit 0

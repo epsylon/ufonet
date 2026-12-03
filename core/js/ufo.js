@@ -17,7 +17,7 @@ var UfoControlClass = L.Control.extend({
     onAdd: function (map) {
         var container = L.DomUtil.create('div', 'ufo_msg_div leaflet-control-layers leaflet-control-layers-expanded')
 	L.DomEvent.on(container,'mousedown',L.DomEvent.stopPropagation)
-	    .on(container,'doubleclick',L.DomEvent.stopPropagation)
+	    .on(container,'dblclick',L.DomEvent.stopPropagation)
 	    .on(container,'click',L.DomEvent.stopPropagation)
 	return container;
     }
@@ -50,7 +50,7 @@ var UfoStatClass = L.Control.extend({
     onAdd: function (map) {
         var container = L.DomUtil.create('div', 'ufo_stat_div leaflet-control-layers leaflet-control-layers-expanded')
 	L.DomEvent.on(container,'mousedown',L.DomEvent.stopPropagation)
-	    .on(container,'doubleclick',L.DomEvent.stopPropagation)
+	    .on(container,'dblclick',L.DomEvent.stopPropagation)
 	    .on(container,'click',L.DomEvent.stopPropagation)
         return container;
     }
@@ -60,8 +60,8 @@ var UfoStatClass = L.Control.extend({
 function Cluster(){
     this._clusters=new Array()
     this.add=function(zombie,marker){
-	cc=zombie.country_code
-	cg=false
+	var cc=zombie.country_code
+	var cg=false
 	if(cc){
 	    cg=this.find(cc)
 	    if(cg==false){
@@ -69,11 +69,13 @@ function Cluster(){
 		this._clusters.push({"cc":cc,"z":zombie,"cg":cg})
 	    }
 	    cg.addLayer(marker)
-	    map.addLayer(cg)
+	    if(!map.hasLayer(cg)){
+		map.addLayer(cg)
+	    }
 	}
     }
     this.find=function(cc){
-	for(c in this._clusters){
+	for(var c=0;c<this._clusters.length;c++){
 	    if(this._clusters[c].cc==cc){
 		return this._clusters[c].cg
 	    }
@@ -104,8 +106,6 @@ function Doll(name){
 				shadowAnchor: [22, 94]
 			       })
 	var marker = L.marker(this.latlong,{icon: target_icon})
-	var popup = L.Popup({
-	    maxHeight: 50})
 	var popupcontent = "<b>"+this.name+"</b>"
 	    +"<br />-------------<br />"        
 	    +"Place: "+this.city+"/"+this.country
@@ -113,7 +113,7 @@ function Doll(name){
 	    +"IP: "+this.ip+"<br/>"
 	    +"Hostname: "+this.hostname+"<br/>"
 	    +"ASN: "+this.asn+"<br/>"
-	marker.bindPopup(popupcontent)
+	marker.bindPopup(popupcontent,{maxHeight: 50})
 	this.drawnLayers.push(marker)
 	map.addLayer(marker)
     }
@@ -126,9 +126,11 @@ function Doll(name){
 	this.asn = data[4]
 	this.ip = data[5]
 	this.hostname = data[6]
-	while(pending_fires.length>0){
-	    var z = pending_fires.shift()
-	    try { z.fire() } catch(e){}
+	if(this.latlong){
+	    while(pending_fires.length>0){
+		var z = pending_fires.shift()
+		try { z.fire() } catch(e){}
+	    }
 	}
     }
 }
@@ -165,15 +167,13 @@ function zombieEntry(name,data){
 				popupAnchor: [-3, -76]
 			       })
 	var marker = L.marker(this.latlong,{icon:zombie_icon}) //,{icon: this.makeCustomMarker()})
-	var popup = L.Popup({
-	    maxHeight: 50})
 	var popupcontent = "<b>"+this.name+"</b>"
             +"<br />-------------<br />"        
             +"Place: "+this.city+"/"+this.country+"<br/>"
             +"IP: "+this.ip+"<br/>"
             +"Hostname: "+this.hostname+"<br/>"
             +"ASN: "+this.asn+"<br/>"
-	marker.bindPopup(popupcontent)
+	marker.bindPopup(popupcontent,{maxHeight: 50})
 	cluster.add(this,marker)
 	this.drawnLayers.push(marker)
 	this.fire()
@@ -193,8 +193,9 @@ function zombieEntry(name,data){
 	}
     }
     this.makeCustomMarker= function(){
+	var customIcon;
 	if (this.index < this.counter_max){
-	    var customIcon = new L.icon({
+	    customIcon = L.icon({
 		iconUrl: 'data:image/png;base64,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',
 		iconSize:     [30, 30], // size of the icon
 		iconAnchor:   [15, 15], // point of the icon which will correspond to marker's location
@@ -202,7 +203,7 @@ function zombieEntry(name,data){
 	    });
 	}
 	if (this.index == this.counter_max){
-	    var customIcon = new L.icon({
+	    customIcon = L.icon({
 		iconUrl: 'data:image/png;base64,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',
 		iconSize:     [30, 30], // size of the icon
 		iconAnchor:   [15, 15], // point of the icon which will correspond to marker's location
@@ -233,12 +234,15 @@ function zombieEntry(name,data){
 	var marker = L.marker([src[0], src[1]],{icon: this.makeCustomMarker()})
 	this.drawnLayers.push(marker)
     }
+    this.stop=function() {
+	this.stop_anim=true
+    }
     this.hide=function() {
 	$('.header').hide()
 	this.index =0
 	    this.state='awakening'
 	    this.stop_anim=true
-	    for (i in this.drawnLayers){
+	    for (var i=0; i<this.drawnLayers.length; i++){
 		if(map.hasLayer(this.drawnLayers[i]))
 		    map.removeLayer(this.drawnLayers[i])
 	    }
@@ -248,9 +252,9 @@ function zombieEntry(name,data){
 
 // List of zombies
 function  Herd(){
-    this.zombieEntries = new Array
+    this.zombieEntries = new Array()
     this.find=function (name){
-	for (z in this.zombieEntries){
+	for (var z=0; z<this.zombieEntries.length; z++){
 	    if (this.zombieEntries[z].name === name){
 		return this.zombieEntries[z]
 	    }
@@ -258,7 +262,7 @@ function  Herd(){
 	return false;
     }
     this.load=function(name){
-	e=this.find(name)
+	var e=this.find(name)
 	if(e){
 	    e.show()
 	    return
@@ -266,22 +270,22 @@ function  Herd(){
 	return false
     }
     this.hideAll = function(){
-	for (ufoe in this.zombieEntries)
+	for (var ufoe=0; ufoe<this.zombieEntries.length; ufoe++)
 	    this.zombieEntries[ufoe].hide()
-	this.render()
+	if(typeof this.render==='function') this.render()
     }
     this.hide = function(name){
 	var ufoe=this.find(name)
 	if(!ufoe) return
 	ufoe.hide()
-	this.render()
+	if(typeof this.render==='function') this.render()
     }
     this.remove = function(name){
-	for (z in this.zombieEntries){
+	for (var z=0; z<this.zombieEntries.length; z++){
 	    if(this.zombieEntries[z].name === name){
 		this.zombieEntries[z].hide()
 		this.zombieEntries.splice(z,1)
-		this.render()
+		if(typeof this.render==='function') this.render()
 		return
 	    }
 	}
@@ -296,10 +300,11 @@ function  Herd(){
 	return ufoe
     }
     this.stop=function() {
-	for(i=0;i<this.zombieEntries.length;i++) {
-	    this.zombieEntries[i].stop();
+	for(var i=0;i<this.zombieEntries.length;i++) {
+	    if(typeof this.zombieEntries[i].stop==='function')
+		this.zombieEntries[i].stop();
 	}  
-	this.render()
+	if(typeof this.render==='function') this.render()
     }
     this.count=function(){
 	return this.zombieEntries.length
@@ -321,8 +326,11 @@ function show_error(){
     $(".ufo_error_div").toggle()
 }
 
-function zombie_detail(data=''){
-    t=''
+function zombie_detail(data){
+    if(typeof data === 'undefined'){
+	data=''
+    }
+    var t=''
     if (data!=''){
 	t+="<h2>Zombie: <i>"+data.name+"</i> <a href='#' onclick='zombie_detail()'>X</a></h2>"
 	t+=data.hits+" hits / "+data.retries+" retries / "+data.fails+" fails <br/>"
@@ -334,6 +342,7 @@ function zombie_detail(data=''){
 
 // watchdog function
 function ufowatch(){
+    var d
     // if attack mode we have a doll, and do a check if herd is done and bail if so
     // if herd is not done, get stats
     if(doll && !hdone){
@@ -347,15 +356,15 @@ function ufowatch(){
     if (zdone) 
 	return
     // we are not finished loading zombie geoip data, let's start...
-    d=new Date
+    d=new Date()
     var lw=d.getTime()
-    error=''
+    var error=''
     // basic check to prevent overload - relies on AJAX_DELAY variable
     if(last_watch < lw - AJAX_DELAY){
 	last_watch=lw
 	// loading next zombie
 	$(".ufo_error_div").load('/js/ajax.js?zombie='+btoa(unescape(encodeURIComponent(last_zombie))))
-	label=Zombies.count()+"/"+total_zombies
+	var label=Zombies.count()+"/"+total_zombies
 	if (Zombies.count()== total_zombies)
 	    label = total_zombies
 	else
@@ -363,8 +372,8 @@ function ufowatch(){
 		label=total_zombies
 		if(dead_zombies.length>0){
 		    label=total_zombies -dead_zombies.length
-		    $('.ufo_error_div').html('<div id="ufo_error_div">To be discarded : <br/><ul>'
-					     +dead_zombies.join("<li> -")+'</ul></div>')
+		    $('.ufo_error_div').html('<div id="ufo_error_div">To be discarded : <br/><ul><li> -'
+					     +dead_zombies.join("</li><li> -")+'</li></ul></div>')
 		    error = "<a href='#' onclick='show_error()'> + "+dead_zombies.length+" not listed...</a>"
 		}
 	    }
@@ -373,14 +382,17 @@ function ufowatch(){
 }
 
 // (leaflet) map initialization
-function initMap (targetdoll=false) {
+function initMap (targetdoll) {
+    if(typeof targetdoll === 'undefined'){
+	targetdoll=false
+    }
     if(map){
 	return
     }
     if(targetdoll){
 	doll=targetdoll
     }
-    index = 0
+    var index = 0
     // base maps: country outlines from bundled WORLD_GEO
     function worldStyle(land, border){ return {color:border, weight:1, fillColor:land, fillOpacity:1} }
     var warMap   = L.geoJson(WORLD_GEO, {style: worldStyle('#1a0a0a', '#ff2a2a')})
@@ -404,7 +416,7 @@ function initMap (targetdoll=false) {
 	"Light": lightMap,
     }
     //  initializing controls:
-    new L.control.layers(baseMaps, null, {collapsed:false}).addTo(map)
+    L.control.layers(baseMaps, null, {collapsed:false}).addTo(map)
     // ocean (map background) follows the selected base
     function setOcean(name){ document.getElementById('map').style.background = (name=='Light') ? '#cdd8da' : (name=='War' ? '#140808' : '#0a0e0c') }
     map.on('baselayerchange', function(e){ setOcean(e.name) })
@@ -445,7 +457,7 @@ function initMap (targetdoll=false) {
 	$('#ufomsg_last').show()
     })
     // starting watchdog ajax request
-    window.setInterval("ufowatch()",AJAX_DELAY)
+    window.setInterval(ufowatch,AJAX_DELAY)
 }
 // global variables
 var Zombies = new Herd()
@@ -453,7 +465,7 @@ var cluster = new Cluster()
 var map = false
 var last_zombie = 'None'
 var zombie_icon = false
-d=new Date
+var d=new Date()
 var last_watch = d.getTime()
 var target_icon = false
 var doll = false

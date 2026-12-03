@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """Herd.kill_zombie tallies numeric replies, tolerates string/int replies, drains active."""
-import sys, threading
+import sys, threading, os
+sys.path.insert(0, os.path.abspath("test"))
+from _lib.deps import require
+
+require("pycurl", "core.herd pulls in core.zombie which needs the optional pycurl package")
+
 from core.herd import Herd
 
 h = object.__new__(Herd)  # skip __init__ (avoids UFONet dependency)

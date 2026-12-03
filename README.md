@@ -139,6 +139,93 @@ and on the Layer3 (Network) abusing the protocol.
    - FINFLOOD:
      https://en.wikipedia.org/wiki/Transmission_Control_Protocol#Connection_termination
 
+   - HTTPFLOOD:
+     https://owasp.org/www-community/attacks/HTTP_Flood
+
+   - SLOWHEADERS:
+     https://owasp.org/www-community/attacks/Slowloris
+
+   - SLOWBODY:
+     https://www.imperva.com/learn/ddos/rudy-r-u-dead-yet/
+
+   - HTTP2BURST:
+     https://nvd.nist.gov/vuln/detail/CVE-2023-44487
+
+   - TELNETIAC:
+     https://www.iana.org/assignments/telnet-options/telnet-options.xhtml
+
+   - UDPFLOOD:
+     https://en.wikipedia.org/wiki/UDP_flood_attack
+
+   - TCPCONNECT:
+     https://en.wikipedia.org/wiki/TCP_flood_attack
+
+#### Native HTTP attack modules
+
+  The duration-bounded HTTP modules are implemented directly in UFONet and do
+  not require or launch an external security framework:
+
+     python3 ufonet -m 'https://target.example/path' --http-flood 60
+     python3 ufonet -m 'https://target.example/path' --slow-headers 120
+     python3 ufonet -m 'https://target.example/path' --slow-body 120
+     python3 ufonet -m 'https://target.example/path' --http2-burst 60
+
+  Use `--http-workers N` to set the per-module worker limit. TLS certificates
+  and hostnames are verified by default; `--insecure-tls` is an explicit
+  lab-only opt-out. Private, loopback, link-local, and cloud-metadata targets
+  are rejected unless `--allow-private` is supplied. Use these modules only
+  against systems you are explicitly authorized to test.
+
+  Tuning options:
+
+     --http-method {GET,POST}    request method used by --http-flood
+     --http-no-keepalive         close the connection after every request
+     --http-no-random-params     disable cache-busting query parameters
+     --http-timeout SECONDS      connect/request timeout (default: 10)
+     --slow-headers-interval SEC seconds between partial headers (default: 15)
+     --slow-body-length BYTES    declared slow-POST Content-Length (default: 100000)
+     --slow-body-interval SEC    seconds between slow-POST body bytes (default: 1)
+     --http2-burst-size N        HTTP/2 streams per rapid-reset burst (default: 50)
+     --http2-burst-delay MS      milliseconds between rapid-reset bursts (default: 0)
+
+  The duration values (`--http-flood`, `--slow-headers`, `--slow-body`,
+  `--http2-burst`) are expressed in seconds and are bounded to 1-3600. The
+  legacy count-based flags (`--loris`, `--rudy`, `--rapidreset`, ...) keep
+  their original names and semantics.
+
+#### Native network attack modules
+
+  The duration-bounded network modules are also implemented directly in
+  UFONet. They use ordinary sockets only, so they need no root privileges,
+  no raw sockets, and no external security framework:
+
+    python3 ufonet -m 'target.example:23' --telnet-iac 60
+    python3 ufonet -m 'target.example:53' --udp-flood 60
+    python3 ufonet -m 'target.example:80' --tcp-connect 60
+
+  * `TELNETIAC` drives the Telnet option-negotiation state machine with
+    WILL/DO cycling, unterminated SB sub-negotiations and NOP interleaving.
+  * `UDPFLOOD` sends high-rate datagrams from ordinary UDP sockets.
+  * `TCPCONNECT` opens TCP connections faster than the target can retire
+    them and holds each one open with an incomplete request, exhausting the
+    target's connection slots.
+
+  The same safety envelope as the HTTP modules applies: durations are bounded
+  to 1-3600 seconds, worker counts are bounded and clamped to the descriptor
+  budget, and private, loopback, link-local and cloud-metadata targets are
+  rejected unless `--allow-private` is supplied. Use these modules only
+  against systems you are explicitly authorized to test.
+
+  Tuning options:
+
+    --net-workers N             native network attack workers (1-512, default: 32)
+    --net-timeout SECONDS       connect timeout (default: 10)
+    --udp-payload-size BYTES    UDP flood payload size (default: 512)
+    --telnet-iac-mode MODE      storm | sb | nop | combined (default: combined)
+    --telnet-port PORT          Telnet IAC flood target port (default: 23)
+    --tcp-connect-hold SECONDS  seconds each exhausted connection is held (default: 30)
+    --tcp-connect-conns N       connections held per exhaustion worker (1-64, default: 4)
+
 #### Installing:
 
   UFONet runs on many platforms. The setup installs its dependencies into an

@@ -13,6 +13,12 @@ class Holder:
         self.user_agent = agents[0]
         self.payload = ""
         self.attack_mode = "loic"
+        # The test target is a loopback server, so the private-target
+        # opt-in is required (it is refused by default).
+        self.allow_private = True
+        self.strict_tls = True
+        self.timeout = 5.0
+        self.concurrency = 2
 
 h = Holder(["Mozilla/5.0 (UFONet-test)"])
 rounds = 7

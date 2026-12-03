@@ -35,8 +35,7 @@ def dnsize(ip, port, rounds):
     n=0
     try: # (DNS) Amplification attack uses publically accessible DNS servers to flood a target with DNS response traffic
         with open(dns_file) as f: # extract OpenDNS servers from file
-            dns_d = f.read().splitlines() 
-        f.close()
+            dns_d = f.read().splitlines()
         p_num=0
         for x in range (0,int(rounds)):
             try:
