@@ -17,7 +17,9 @@ if "mod-only" not in help_text.lower():
 import sys as _sys
 _sys.argv = ["ufonet", "-m", "http://example.com", "--memcached", "5",
              "--http-flood", "7", "--slow-headers", "8",
-             "--slow-body", "9", "--http2-burst", "10"]
+             "--slow-body", "9", "--http2-burst", "10",
+             "--telnet-iac", "11", "--udp-flood", "12",
+             "--tcp-connect", "13"]
 from core.main import UFONet
 app = UFONet()
 opts = app.create_options()
@@ -36,6 +38,9 @@ for dest, expected in (
     ("slow_headers", 8),
     ("slow_body", 9),
     ("http2_burst", 10),
+    ("telnet_iac", 11),
+    ("udp_flood", 12),
+    ("tcp_connect", 13),
 ):
     if getattr(opts, dest, None) != expected:
         err.append(f"options.{dest} wrong: {getattr(opts, dest, None)!r}")

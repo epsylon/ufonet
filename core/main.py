@@ -36,6 +36,9 @@ from core.mods.httpflood import HTTPFLOOD
 from core.mods.slowloris import SLOWLORIS
 from core.mods.rudy_slow import RUDYSLOW
 from core.mods.http2_rapid import HTTP2RAPID
+from core.mods.telnetiac import TELNETIAC
+from core.mods.udpflood import UDPFLOOD
+from core.mods.tcpconnect import TCPCONNECT
 
 
 class _LazyMod(object):
@@ -818,7 +821,8 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
             "pinger", "ufoudp", "dbstress", "loic", "loris", "slowread",
             "goldeneye", "rapidreset", "ufosyn", "xmas", "nuke", "ufoack",
             "uforst", "rudy", "pipeline", "http_flood", "slow_headers",
-            "slow_body", "http2_burst",
+            "slow_body", "http2_burst", "telnet_iac", "udp_flood",
+            "tcp_connect",
         )
         _extras_present = any(
             getattr(options, _name, None) is not None
@@ -966,7 +970,15 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
                     self.banner()
                     _banner_shown = True
                 try:
-                    _instance = _cls()
+                    # The legacy count-based HTTP modules share the global
+                    # TLS-verification and private-target policy.
+                    try:
+                        _instance = _cls(
+                            strict_tls=not options.insecure_tls,
+                            allow_private=options.allow_private,
+                        )
+                    except TypeError:
+                        _instance = _cls()
                 except Exception as exc:
                     _mods_skipped.append(_flag)
                     print("[Error] [AI] [" + _label + "] not started: " + str(exc))
@@ -1029,6 +1041,38 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
                     burst_size=options.http2_burst_size,
                     delay_ms=options.http2_burst_delay,
                     strict_tls=not options.insecure_tls,
+                    allow_private=options.allow_private,
+                ),
+            ),
+            (
+                'telnet-iac',
+                options.telnet_iac,
+                lambda: TELNETIAC(
+                    concurrency=options.net_workers,
+                    timeout=options.net_timeout,
+                    mode=options.telnet_iac_mode,
+                    port=options.telnet_port,
+                    allow_private=options.allow_private,
+                ),
+            ),
+            (
+                'udp-flood',
+                options.udp_flood,
+                lambda: UDPFLOOD(
+                    concurrency=options.net_workers,
+                    timeout=options.net_timeout,
+                    payload_size=options.udp_payload_size,
+                    allow_private=options.allow_private,
+                ),
+            ),
+            (
+                'tcp-connect',
+                options.tcp_connect,
+                lambda: TCPCONNECT(
+                    concurrency=options.net_workers,
+                    timeout=options.net_timeout,
+                    hold_seconds=options.tcp_connect_hold,
+                    connections_per_worker=options.tcp_connect_conns,
                     allow_private=options.allow_private,
                 ),
             ),
@@ -1114,7 +1158,15 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
                     _banner_shown = True
                 _legacy_fired = True
             try:
-                _instance = _cls()
+                # Legacy HTTP weapons share the global TLS-verification and
+                # private-target policy; the raw-socket ones take no options.
+                try:
+                    _instance = _cls(
+                        strict_tls=not options.insecure_tls,
+                        allow_private=options.allow_private,
+                    )
+                except TypeError:
+                    _instance = _cls()
             except Exception as exc:
                 _mods_skipped.append(_flag)
                 print("[Error] [AI] [" + _flag + "] not started: " + str(exc))

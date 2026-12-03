@@ -14,35 +14,43 @@ License version 3 or later.
 from __future__ import annotations
 
 import http.client
-import ipaddress
-import os
 import random
 import socket
-try:
-    import resource
-except ImportError:  # pragma: no cover - Windows compatibility
-    resource = None
 import ssl
 import threading
-import time
 from dataclasses import dataclass
-from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
-from urllib.parse import urlsplit, urlunsplit
+from typing import List, Optional, Sequence, Tuple
+from urllib.parse import urlsplit
 
-MAX_DURATION = 3600
-MAX_CONCURRENCY = 512
-DEFAULT_CONCURRENCY = 32
+# Shared primitives live in _attack_common so the HTTP and the network-level
+# native modules use exactly the same bounds, worker accounting, stats and
+# socket registry.  They are re-exported here because the HTTP modules and
+# their tests import them from this module.
+from core.mods._attack_common import (  # noqa: F401
+    MAX_CONCURRENCY,
+    MAX_DURATION,
+    SHUTDOWN_GRACE,
+    AttackError,
+    AttackStats,
+    SocketRegistry,
+    bounded_float,
+    bounded_int,
+    close_socket,
+    effective_concurrency,
+    format_rate,
+    is_blocked_address,
+    load_user_agents,
+    parse_host_port,
+    resolve_addresses,
+    run_bounded_workers,
+    wait_or_stop,
+)
+
 MAX_TARGET_LENGTH = 2048
 MAX_PATH_LENGTH = 2048
 MAX_HEADER_VALUE = 1024
 MAX_RESPONSE_BODY = 65536
 DEFAULT_CONNECT_TIMEOUT = 10.0
-SHUTDOWN_GRACE = 5.0
-
-
-class AttackError(ValueError):
-    """Raised when an attack target or configuration is invalid."""
 
 
 @dataclass(frozen=True)
@@ -66,47 +74,6 @@ class ResolvedTarget:
 
     target: HttpTarget
     addresses: Tuple[Tuple[int, int, int, int], ...]
-
-
-def bounded_int(value: object, name: str, minimum: int, maximum: int) -> int:
-    """Parse an integer and reject values outside an explicit safe range."""
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError) as exc:
-        raise AttackError("%s must be an integer" % name) from exc
-    if parsed < minimum or parsed > maximum:
-        raise AttackError(
-            "%s must be between %d and %d" % (name, minimum, maximum)
-        )
-    return parsed
-
-
-def bounded_float(value: object, name: str, minimum: float, maximum: float) -> float:
-    """Parse a float and reject values outside an explicit safe range."""
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError) as exc:
-        raise AttackError("%s must be a number" % name) from exc
-    if parsed < minimum or parsed > maximum:
-        raise AttackError(
-            "%s must be between %s and %s" % (name, minimum, maximum)
-        )
-    return parsed
-
-
-def effective_concurrency(requested: int, per_worker: int = 1) -> int:
-    """Clamp worker count to the process's current descriptor budget."""
-    worker_count = bounded_int(requested, "concurrency", 1, MAX_CONCURRENCY)
-    if resource is None:
-        return worker_count
-    try:
-        soft_limit, _hard_limit = resource.getrlimit(resource.RLIMIT_NOFILE)
-    except (OSError, ValueError):
-        return worker_count
-    if soft_limit in (-1, getattr(resource, "RLIM_INFINITY", -1)):
-        return worker_count
-    available = max(1, int(soft_limit) - 32)
-    return max(1, min(worker_count, available // max(1, per_worker)))
 
 
 def _has_control_characters(value: str) -> bool:
@@ -179,11 +146,7 @@ def parse_target(target: str, default_scheme: str = "http") -> HttpTarget:
 
 
 def _is_blocked_ip(address: str) -> bool:
-    try:
-        parsed = ipaddress.ip_address(address)
-    except ValueError:
-        return True
-    return not parsed.is_global
+    return is_blocked_address(address)
 
 
 def resolve_target(
@@ -341,130 +304,3 @@ def make_http_connection(
         )
     return PinnedHTTPConnection(resolved.target, address, timeout)
 
-
-def load_user_agents() -> List[str]:
-    """Load the shared User-Agent list independently of the current directory."""
-    fallback = [
-        "Mozilla/5.0 (X11; Linux x86_64; rv:135.0) "
-        "Gecko/20100101 Firefox/135.0"
-    ]
-    agents_file = Path(__file__).resolve().parents[2] / "core" / "txt" / "user-agents.txt"
-    try:
-        with agents_file.open("r", encoding="utf-8", errors="replace") as handle:
-            agents = [line.strip() for line in handle if line.strip()]
-        return agents or fallback
-    except OSError:
-        return fallback
-
-
-def wait_or_stop(stop_event: threading.Event, seconds: float) -> bool:
-    """Wait for a duration, returning False as soon as cancellation is set."""
-    if seconds <= 0:
-        return not stop_event.is_set()
-    return not stop_event.wait(seconds)
-
-
-def close_socket(sock: Optional[socket.socket]) -> None:
-    """Close a socket without masking the operation that was being performed."""
-    if sock is None:
-        return
-    try:
-        sock.shutdown(socket.SHUT_RDWR)
-    except OSError:
-        pass
-    try:
-        sock.close()
-    except OSError:
-        pass
-
-
-class SocketRegistry:
-    """Track live sockets so cancellation can interrupt blocked I/O."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._sockets = set()
-
-    def register(self, sock: socket.socket) -> None:
-        with self._lock:
-            self._sockets.add(sock)
-
-    def unregister(self, sock: Optional[socket.socket]) -> None:
-        if sock is None:
-            return
-        with self._lock:
-            self._sockets.discard(sock)
-
-    def close_all(self) -> None:
-        with self._lock:
-            sockets = list(self._sockets)
-            self._sockets.clear()
-        for sock in sockets:
-            close_socket(sock)
-
-
-class AttackStats:
-    """Thread-safe counters shared by an attack's workers."""
-
-    def __init__(self) -> None:
-        self._lock = threading.Lock()
-        self._values: Dict[str, int] = {}
-
-    def increment(self, name: str, amount: int = 1) -> None:
-        with self._lock:
-            self._values[name] = self._values.get(name, 0) + amount
-
-    def get(self, name: str) -> int:
-        with self._lock:
-            return self._values.get(name, 0)
-
-    def snapshot(self) -> Dict[str, int]:
-        with self._lock:
-            return dict(self._values)
-
-
-def run_bounded_workers(
-    worker: Callable[[int, threading.Event, AttackStats], None],
-    workers: int,
-    duration: float,
-    stats: Optional[AttackStats] = None,
-    name: str = "UFONet-HTTP",
-    socket_registry: Optional[SocketRegistry] = None,
-) -> Tuple[AttackStats, float]:
-    """Run worker threads until the duration expires, then stop them cleanly."""
-    worker_count = effective_concurrency(workers)
-    run_seconds = bounded_float(duration, "duration", 0.1, MAX_DURATION)
-    attack_stats = stats or AttackStats()
-    stop_event = threading.Event()
-    started = time.monotonic()
-    threads: List[threading.Thread] = []
-
-    for worker_id in range(worker_count):
-        thread = threading.Thread(
-            target=worker,
-            args=(worker_id, stop_event, attack_stats),
-            name="%s-%d" % (name, worker_id),
-            daemon=True,
-        )
-        thread.start()
-        threads.append(thread)
-
-    stop_event.wait(run_seconds)
-    stop_event.set()
-    if socket_registry is not None:
-        socket_registry.close_all()
-
-    deadline = time.monotonic() + SHUTDOWN_GRACE
-    for thread in threads:
-        remaining = max(0.0, deadline - time.monotonic())
-        thread.join(timeout=remaining)
-
-    elapsed = time.monotonic() - started
-    return attack_stats, elapsed
-
-
-def format_rate(count: int, elapsed: float) -> float:
-    """Return a safe request/reset rate for reports."""
-    if elapsed <= 0:
-        return 0.0
-    return float(count) / elapsed

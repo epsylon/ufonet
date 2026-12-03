@@ -12,7 +12,8 @@ WEAPONS = ["dbstress", "loic", "loris", "slowread", "goldeneye", "rapidreset", "
            "spray", "smurf", "fraggle", "tachyon", "monlist", "sniper", "memcached", "chargen",
            "cldap", "ssdp", "qotd", "tftp", "wsdisco", "coap", "mssql", "arms", "plex", "netbios",
            "ripv1", "middlebox", "sackpanic", "getbulk", "rudy", "pipeline",
-           "httpflood", "slowheaders", "slowbody", "http2burst"]
+           "httpflood", "slowheaders", "slowbody", "http2burst",
+           "telnetiac", "udpflood", "tcpconnect"]
 
 
 def _run(path_and_query):
@@ -91,6 +92,17 @@ must("sudo " not in r4, "cmd_attack: native HTTP modules must NOT require root")
 must("--http-flood '60'" in r4, "cmd_attack: --http-flood value not forwarded")
 must("--http2-burst '60'" in r4, "cmd_attack: --http2-burst value not forwarded")
 print("[OK] attack: native HTTP modules mapped to their CLI flags (non-root)")
+
+# The native network modules must reach the CLI with their own flag names
+# and must not require root either.
+r5 = attack_run({"telnetiac": "60", "udpflood": "60", "tcpconnect": "60"})
+for _flag in ("--telnet-iac", "--udp-flood", "--tcp-connect"):
+    must((_flag + " '") in r5, "cmd_attack: missing %s in built command" % _flag)
+must("sudo " not in r5, "cmd_attack: native network modules must NOT require root")
+must("--telnet-iac '60'" in r5, "cmd_attack: --telnet-iac value not forwarded")
+must("--udp-flood '60'" in r5, "cmd_attack: --udp-flood value not forwarded")
+must("--tcp-connect '60'" in r5, "cmd_attack: --tcp-connect value not forwarded")
+print("[OK] attack: native network modules mapped to their CLI flags (non-root)")
 
 # The target parameter must be shell-quoted as well.  The GUI strips ';' and
 # '/' from incoming values and then turns spaces back into slashes, so the

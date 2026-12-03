@@ -30,6 +30,10 @@ EXPECTED_FLAGS = [
     "--finflood", "--http-flood", "--slow-headers", "--slow-body", "--http2-burst",
     "--http-workers", "--http-timeout", "--http-method", "--insecure-tls",
     "--allow-private",
+    "--telnet-iac", "--udp-flood", "--tcp-connect",
+    "--net-workers", "--net-timeout", "--udp-payload-size",
+    "--telnet-iac-mode", "--telnet-port", "--tcp-connect-hold",
+    "--tcp-connect-conns",
 ]
 
 OBSOLETE_FLAGS = [

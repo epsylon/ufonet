@@ -29,6 +29,8 @@ MODULES = [
     "core.mods.rudy", "core.mods.pipeline",
     "core.mods._http_attack", "core.mods.httpflood", "core.mods.slowloris",
     "core.mods.rudy_slow", "core.mods.http2_rapid",
+    "core.mods._attack_common", "core.mods.telnetiac", "core.mods.udpflood",
+    "core.mods.tcpconnect",
 ]
 
 # Optional package required at import time by each dependency-gated module.

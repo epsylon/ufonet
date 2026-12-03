@@ -151,6 +151,15 @@ and on the Layer3 (Network) abusing the protocol.
    - HTTP2BURST:
      https://nvd.nist.gov/vuln/detail/CVE-2023-44487
 
+   - TELNETIAC:
+     https://www.iana.org/assignments/telnet-options/telnet-options.xhtml
+
+   - UDPFLOOD:
+     https://en.wikipedia.org/wiki/UDP_flood_attack
+
+   - TCPCONNECT:
+     https://en.wikipedia.org/wiki/TCP_flood_attack
+
 #### Native HTTP attack modules
 
   The duration-bounded HTTP modules are implemented directly in UFONet and do
@@ -183,6 +192,39 @@ and on the Layer3 (Network) abusing the protocol.
   `--http2-burst`) are expressed in seconds and are bounded to 1-3600. The
   legacy count-based flags (`--loris`, `--rudy`, `--rapidreset`, ...) keep
   their original names and semantics.
+
+#### Native network attack modules
+
+  The duration-bounded network modules are also implemented directly in
+  UFONet. They use ordinary sockets only, so they need no root privileges,
+  no raw sockets, and no external security framework:
+
+    python3 ufonet -m 'target.example:23' --telnet-iac 60
+    python3 ufonet -m 'target.example:53' --udp-flood 60
+    python3 ufonet -m 'target.example:80' --tcp-connect 60
+
+  * `TELNETIAC` drives the Telnet option-negotiation state machine with
+    WILL/DO cycling, unterminated SB sub-negotiations and NOP interleaving.
+  * `UDPFLOOD` sends high-rate datagrams from ordinary UDP sockets.
+  * `TCPCONNECT` opens TCP connections faster than the target can retire
+    them and holds each one open with an incomplete request, exhausting the
+    target's connection slots.
+
+  The same safety envelope as the HTTP modules applies: durations are bounded
+  to 1-3600 seconds, worker counts are bounded and clamped to the descriptor
+  budget, and private, loopback, link-local and cloud-metadata targets are
+  rejected unless `--allow-private` is supplied. Use these modules only
+  against systems you are explicitly authorized to test.
+
+  Tuning options:
+
+    --net-workers N             native network attack workers (1-512, default: 32)
+    --net-timeout SECONDS       connect timeout (default: 10)
+    --udp-payload-size BYTES    UDP flood payload size (default: 512)
+    --telnet-iac-mode MODE      storm | sb | nop | combined (default: combined)
+    --telnet-port PORT          Telnet IAC flood target port (default: 23)
+    --tcp-connect-hold SECONDS  seconds each exhausted connection is held (default: 30)
+    --tcp-connect-conns N       connections held per exhaustion worker (1-64, default: 4)
 
 #### Installing:
 

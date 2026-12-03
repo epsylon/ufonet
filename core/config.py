@@ -24,7 +24,8 @@ WEAPONS = ["FRAGGLE", "TACHYON", "MONLIST", "SMURF", "SNIPER",
            "SPRAY", "MIDDLEBOX", "SACKPANIC", "GETBULK", "DBSTRESS",
            "LOIC", "LORIS", "SLOWREAD", "GOLDENEYE", "RAPIDRESET",
            "UFOSYN", "XMAS", "NUKE", "UFOACK", "UFORST", "FINFLOOD", "DROPER", "OVERLAP", "PINGER", "UFOUDP", "RUDY", "PIPELINE",
-           "HTTPFLOOD", "SLOWHEADERS", "SLOWBODY", "HTTP2BURST"]
+           "HTTPFLOOD", "SLOWHEADERS", "SLOWBODY", "HTTP2BURST",
+           "TELNETIAC", "UDPFLOOD", "TCPCONNECT"]
 
 def extract_tools():
     return len(TOOLS)
@@ -90,6 +91,9 @@ def extra_weapons():
     eweapons += '\n     _> SLOWHEADERS                  * [ DoS] Native Partial-Header Exhaustion'
     eweapons += '\n     _> SLOWBODY                     * [ DoS] Native Slow-POST Body Drip'
     eweapons += '\n     _> HTTP2BURST                   * [ DoS] Native HTTP/2 Rapid Reset Bursts'
+    eweapons += '\n     _> TELNETIAC                   * [ DoS] Native Telnet IAC Negotiation Flood'
+    eweapons += '\n     _> UDPFLOOD                    * [ DoS] Native UDP Datagram Flood'
+    eweapons += '\n     _> TCPCONNECT                  * [ DoS] Native TCP Connection Exhaustion'
     return eweapons
 
 def electronic_botnet(zombies, droids, ucavs, aliens, rpcs, dnss, ntps, snmps):
@@ -223,6 +227,21 @@ def build_parser():
                         help="HTTP/2 streams per rapid-reset burst (default: 50)")
     group7.add_argument("--http2-burst-delay", dest="http2_burst_delay", type=int, default=0,
                         help="Milliseconds between HTTP/2 bursts (default: 0)")
+    group7.add_argument("--net-workers", dest="net_workers", type=int, default=32,
+                        help="Native network attack workers (1-512, default: 32)")
+    group7.add_argument("--net-timeout", dest="net_timeout", type=float, default=10.0,
+                        help="Native network attack connect timeout in seconds (default: 10)")
+    group7.add_argument("--udp-payload-size", dest="udp_payload_size", type=int, default=512,
+                        help="Native UDP flood payload size in bytes (default: 512)")
+    group7.add_argument("--telnet-iac-mode", dest="telnet_iac_mode",
+                        choices=("storm", "sb", "nop", "combined"), default="combined",
+                        help="Telnet IAC flood mode (default: combined)")
+    group7.add_argument("--telnet-port", dest="telnet_port", type=int, default=23,
+                        help="Telnet IAC flood target port (default: 23)")
+    group7.add_argument("--tcp-connect-hold", dest="tcp_connect_hold", type=float, default=30.0,
+                        help="Seconds each exhausted TCP connection is held open (default: 30)")
+    group7.add_argument("--tcp-connect-conns", dest="tcp_connect_conns", type=int, default=4,
+                        help="Connections held open per TCP exhaustion worker (1-64, default: 4)")
     group8 = parser.add_argument_group("*Extra Attack(s)*")
     group8.add_argument("--fraggle", dest="fraggle", help="[DDoS] 'UDP amplification' (ex: --fraggle 101)", metavar="N")
     group8.add_argument("--tachyon", dest="tachyon", help="[DDoS] 'DNS amplification' (ex: --tachyon 101)", metavar="N")
@@ -272,6 +291,12 @@ def build_parser():
                         help="[ DoS] Native slow-POST body drip (duration seconds)", metavar="SEC")
     group8.add_argument("--http2-burst", dest="http2_burst", type=int,
                         help="[ DoS] Native HTTP/2 rapid-reset bursts (duration seconds)", metavar="SEC")
+    group8.add_argument("--telnet-iac", dest="telnet_iac", type=int,
+                        help="[ DoS] Native Telnet IAC negotiation flood (duration seconds)", metavar="SEC")
+    group8.add_argument("--udp-flood", dest="udp_flood", type=int,
+                        help="[ DoS] Native UDP datagram flood (duration seconds)", metavar="SEC")
+    group8.add_argument("--tcp-connect", dest="tcp_connect", type=int,
+                        help="[ DoS] Native TCP connection exhaustion (duration seconds)", metavar="SEC")
     return parser
 
 def parse_args(user_args=None):
@@ -294,6 +319,7 @@ def parse_args(user_args=None):
         "rapidreset", "ufosyn", "xmas", "nuke", "ufoack", "uforst", "finflood",
         "droper", "overlap", "pinger", "ufoudp", "rudy", "pipeline",
         "http_flood", "slow_headers", "slow_body", "http2_burst",
+        "telnet_iac", "udp_flood", "tcp_connect",
     )
     extra_attack_selected = any(
         getattr(options, name, None) is not None for name in extra_attack_dests
