@@ -119,7 +119,7 @@ class Pages():
                 tea += int(getattr(self, a, 0))
             except Exception:
                 pass
-        stats = [("Total Cargo", self.total_botnet), ("Scanner (harvesting)", self.ascanner), ("Max. Chargo", self.amax_chargo), ("Created (launched)", self.amissions), ("Attacks (completed)", self.acompleted), ("Targets (crashed)", self.tcrashed), ("Crashing", str(round(self.mothership_acc, 2)) + "%"), ("Flying (times)", self.aflying)]
+        stats = [("Total Cargo", self.total_botnet), ("Scanner (harvesting)", self.ascanner), ("CWEs (dorked)", getattr(self, "cwe_total", 0)), ("Max. Chargo", self.amax_chargo), ("Created (launched)", self.amissions), ("Attacks (completed)", self.acompleted), ("Targets (crashed)", self.tcrashed), ("Crashing", str(round(self.mothership_acc, 2)) + "%"), ("Flying (times)", self.aflying)]
         out = "<div class='panel clip statside'><div class='shiphd'>⊞ MOTHERSHIP · " + str(self.mothership_id).strip() + "</div><div class='statrows'>"
         for k, v in stats:
             out += "<div><span>" + k + "</span><b>" + str(v) + "</b></div>"
@@ -133,6 +133,13 @@ class Pages():
         from core.gui import render
         try:
             swarm = int(self.file_len(self.zombies_file))+int(self.file_len(self.aliens_file))+int(self.file_len(self.droids_file))+int(self.file_len(self.ucavs_file))+int(self.file_len(self.rpcs_file))+int(self.file_len(self.ntps_file))+int(self.file_len(self.dnss_file))+int(self.file_len(self.snmps_file))
+            try:
+                import glob as _glob
+                cwe_files = _glob.glob('botnet/cwe-*.txt')
+                for _cf in cwe_files:
+                    swarm += int(self.file_len(_cf))
+            except Exception:
+                pass
         except Exception:
 
             swarm = 0
@@ -278,6 +285,11 @@ class Pages():
         self.abductor = Abductor(self) # call abductor for data size conversor
         self.aflying = data["flying"]
         self.ascanner = data["scanner"]
+        try:
+            import glob as _g
+            self.cwe_total = sum(self.file_len(f) for f in _g.glob('botnet/cwe-*.txt'))
+        except Exception:
+            self.cwe_total = 0
         self.atransferred = data["transferred"]
         self.amax_chargo = data["max_chargo"]
         self.amissions = data["missions"]
@@ -939,7 +951,29 @@ function runCommandX(cmd,params) {
         if page == "/cmd_harvest":
             self.pages["/cmd_harvest"] = "<div style='text-align:center;padding:20px'>Waiting for harvest results...</div>"
             domain = urllib.parse.unquote(pGet.get("domain", "")).strip()
-            runcmd = "("+python_version+" -i ufonet --harvest "+shlex.quote(domain)+" "+ cmd_options + "|tee /tmp/out; echo '[Info] [AI] End of harvest.' >> /tmp/out) &"
+            loop = pGet.get("loop", "") == "1"
+            every = urllib.parse.unquote(pGet.get("every", "")).strip()
+            # never let two harvesters fight over botnet/zombies.txt
+            try:
+                subprocess.call("pkill -f \"ufonet --harvest '", shell=True)
+                subprocess.call("pkill -f 'ufonet --harvest-loop'", shell=True)
+            except Exception:
+                pass
+            if loop:
+                watch = 'botnet/harvest.txt'
+                try:
+                    with open(watch, 'w') as _wf:
+                        for _d in [d.strip() for d in domain.split(',') if d.strip()]:
+                            _wf.write(_d + os.linesep)
+                    msg = "[Info] [AI] AUTO-HARVEST watchlist: " + domain + "\n"
+                except Exception as _we:
+                    msg = "[Warning] [AI] Cannot write watchlist: " + str(_we) + "\n"
+                open('/tmp/out', 'w').write(msg)
+                every_opt = " --harvest-interval " + shlex.quote(every) if every else ""
+                runcmd = "("+python_version+" -u -i ufonet --harvest-loop --harvest-watchlist "+shlex.quote(watch)+every_opt+" "+ cmd_options + "|tee -a /tmp/out) &"
+                self.pages["/cmd_harvest"] = "<pre>[AI] AUTO-HARVEST daemon starting (cycles every "+(every or '600')+"s)...</pre>"
+            else:
+                runcmd = "("+python_version+" -i ufonet --harvest "+shlex.quote(domain)+" "+ cmd_options + "|tee /tmp/out; echo '[Info] [AI] End of harvest.' >> /tmp/out) &"
         if page == "/cmd_harvest_update":
             if not os.path.exists('/tmp/out'):
                 open('/tmp/out', 'w').close()
@@ -960,7 +994,7 @@ function runCommandX(cmd,params) {
         if page == "/cmd_stop":
             self.pages["/cmd_stop"] = "<pre>[AI] Operation halted.</pre>"
             try:
-                subprocess.call("pkill -f \"ufonet -a '\"; pkill -f \"ufonet -m '\"; pkill -f \"ufonet -i '\"; pkill -f \"ufonet -x '\"; pkill -f \"ufonet --harvest '\"; pkill -f \"ufonet --xray '\"", shell=True)
+                subprocess.call("pkill -f \"ufonet -a '\"; pkill -f \"ufonet -m '\"; pkill -f \"ufonet -i '\"; pkill -f \"ufonet -x '\"; pkill -f \"ufonet --harvest '\"; pkill -f \"ufonet --harvest-loop'\"; pkill -f \"ufonet --xray '\"", shell=True)
             except Exception:
                 pass
         ctype = "text/html"

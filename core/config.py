@@ -178,6 +178,12 @@ def build_parser():
     group1.add_argument("--rps", dest="rps", type=float, help="Max requests per second to deploy on a round (default: NONE)")
     group2 = parser.add_argument_group("*Recruit 'Zombies'*")
     group2.add_argument("--harvest", dest="harvest", help="Harvest 'zombies' from web archives (ex: --harvest 'site.com')")
+    group2.add_argument("--harvest-loop", action="store_true", dest="harvestloop", help="Keep harvesting FOREVER (watchlist + interval)")
+    group2.add_argument("--harvest-interval", dest="harvestinterval", type=int, default=600, help="Seconds between harvest rounds (default: 600)")
+    group2.add_argument("--harvest-watchlist", dest="harvestwatch", default="botnet/harvest.txt", help="Domains to harvest constantly (default: botnet/harvest.txt)")
+    group2.add_argument("--dorks", dest="dorks", help="Extra dorks file to merge with botnet/dorks.txt")
+    group2.add_argument("--dork-engines", dest="dorkengines", help="Search engines used for dorking (comma list; 'none' disables)" )
+    group2.add_argument("--harvest-cwes", dest="harvestcwes", help="Weakness classes to dork (ex: '601,918'; default: all in botnet/cwes.txt)")
     group3 = parser.add_argument_group("*Test Botnet*")
     group3.add_argument("--test-offline", action="store_true", dest="testoffline", help="Fast check to discard offline bots")
     group3.add_argument("--test-all", action="store_true", dest="testall", help="Update ALL botnet status (may take time!)")
@@ -308,7 +314,7 @@ def parse_args(user_args=None):
             "test", "testrpc", "target", "target_list", "checktor", "testufonet",
             "mod_target", "inspect", "abduction", "update", "web", "attackme",
             "cryptomsg", "shownet", "xray", "timeline", "examples", "testoffline",
-            "testall", "ai_agent", "harvest",
+            "testall", "ai_agent", "harvest", "harvestloop",
         )
     )
     extra_attack_dests = (

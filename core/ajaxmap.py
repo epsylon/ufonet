@@ -18,18 +18,32 @@ from core._ensure import ensure
 
 # geoip backend: '.mmdb' read with maxminddb
 MMDB_CITY, MMDB_ASN = 'maps/city.mmdb', 'maps/asn.mmdb'
+STALE_LOCK_SECS = 900 # a 'downloading' lock older than this with extracted dbs is a leftover
 
 def geo_db_paths():
     if os.path.exists(MMDB_CITY) and os.path.exists(MMDB_ASN):
         return MMDB_CITY, MMDB_ASN
     return None, None
 
+# sentinel stored when the geoip reader cannot be built; keeps the GUI alive
+# (a missing maxminddb only disables the map markers, it must not exit)
+UNAVAILABLE = object()
+
 def load_reader(path):
     m = ensure('maxminddb')
     if m is None:
-        print("\n[Error] [AI] Cannot import lib: maxminddb. \n\n To install it try:\n\n $ 'sudo apt-get install python3-maxminddb'\n")
-        sys.exit(2)
-    return MMDBReader(m.open_database(path))
+        print("\n[Warning] [AI] GeoIP maps found but 'maxminddb' cannot be imported -> map plots disabled.\n")
+        print(" To install it try: $ 'sudo apt-get install python3-maxminddb'\n")
+        print(" (or run UFONet with the bundled venv: ./venv/bin/python3 ./ufonet --gui)\n")
+        return UNAVAILABLE
+    try:
+        return MMDBReader(m.open_database(path))
+    except Exception as e:
+        print("\n[Warning] [AI] Cannot open GeoIP database '" + str(path) + "': " + str(e) + " -> map plots disabled.\n")
+        return UNAVAILABLE
+
+def _usable(reader):
+    return reader is not None and reader is not UNAVAILABLE
 
 class MMDBReader(object):
     # reads a maxminddb City/ASN db -> record_by_addr(ip) / org_by_addr(ip)
@@ -102,6 +116,13 @@ class AjaxMap(object):
     # check for geoip data status
     # basic lock file mechanism to avoid multiple downloads
     def get_status(self):
+        if os.path.exists('maps.downloading') and STALE_LOCK_SECS and            time.time() - os.path.getmtime('maps.downloading') > STALE_LOCK_SECS and            geo_db_paths()[0] is not None:
+            # a previous run died mid-setup: the databases are already extracted
+            for _lk in ('maps.downloading', 'maps.downloadmsg'):
+                try:
+                    if os.path.exists(_lk): os.remove(_lk)
+                except OSError: pass
+            print("\n[Info] [AI] [Control] Stale GeoIP download lock cleared -> [OK!]\n")
         if os.path.exists('maps.downloading'):
             if not os.path.exists('maps.downloadmsg'):
                 f=open("maps.downloadmsg","wb")
@@ -119,7 +140,7 @@ class AjaxMap(object):
                 self._geoasn = load_reader(asn_db)
             if os.path.exists("maps.downloadmsg") :
                 os.remove("maps.downloadmsg")
-            self._geoipstatus='ok'
+            self._geoipstatus='ok' if (_usable(self._geoip) and _usable(self._geoasn)) else 'nodb'
         return self._geoipstatus
 
     def retrieve(self,url,name):
@@ -173,7 +194,7 @@ class AjaxMap(object):
             return False
         self._geoip = load_reader(city_db)
         self._geoasn = load_reader(asn_db)
-        self._geoipstatus='ok'
+        self._geoipstatus='ok' if (_usable(self._geoip) and _usable(self._geoasn)) else 'nodb'
         os.remove('maps.tar.gz')
         os.remove('maps.downloading')
         return True
@@ -228,13 +249,13 @@ class AjaxMap(object):
             if re.match(r"^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$",ip):
                 geo_zombie['ip'] = ip
                 try:
-                    record = self._geoip.record_by_addr(ip)
+                    record = self._geoip.record_by_addr(ip) if _usable(self._geoip) else None
                 except Exception:
 
                     self._err= "ufomsg('<font color='yellow'>[Error] [AI] </font> GeoIP: lookup failed for "+ip+", page reload required...')"
                     return None
                 try:
-                    asn = self._geoasn.org_by_addr(ip)
+                    asn = self._geoasn.org_by_addr(ip) if _usable(self._geoasn) else None
                     if asn is not None:
                         geo_zombie['asn'] = asn
                 except Exception:
@@ -286,7 +307,7 @@ class AjaxMap(object):
                     name = None
             return None
         else:
-            return self.zombies[0]
+            return self.zombies[0] if self.zombies else None # empty swarm -> nothing to plot
 
     # ajax controller
     def ajax(self,pGet={}):

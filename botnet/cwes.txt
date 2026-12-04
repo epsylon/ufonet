@@ -1,0 +1,6 @@
+# UFONet weakness classes (CWE) to dork with auto-harvest.
+# 918 = url,uri,webhook        -> override params
+# 918 += proxy,fetch           -> add params
+# #off 79                      -> disable a class
+601 = url,uri,redirect,redirect_uri,redirect_url,redir,return,next,dest,goto,out,target,continue,callback,proxy
+918 = url,uri,path,dest,callback,webhook,fetch,load,proxy,link,domain,host,next,data,feed,to,out,request,site
