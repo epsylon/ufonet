@@ -8,8 +8,4 @@ __pycache__/
 test/results/
 core/json/
 core/txt/shipname.txt
-maps/*.mmdb
-maps/*.dat
-release/
-venv/
-.venv/
+botnet/cwe-*.txt

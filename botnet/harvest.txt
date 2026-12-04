@@ -1,0 +1,2 @@
+# UFONet AUTO-HARVEST watchlist (one domain per line, "#" = comment)
+# The GUI "always-on" box rewrites this file; the daemon harvests these domains forever.

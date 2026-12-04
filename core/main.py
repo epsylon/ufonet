@@ -9,12 +9,15 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import os, sys, re, traceback, random, time, threading, base64, string, math, hmac
+import os, sys, re, subprocess, traceback, random, time, threading, base64, string, math, hmac
 import io, socket, ssl, json, gzip
 import urllib.request, urllib.error, urllib.parse
 
 from urllib.parse import urlparse
 from core._target import target_host_port
+from core._cwe import enabled as _cwe_enabled, profile as _cwe_profile
+from core._harvest import _ENGINES as _HARVEST_ENGINES, _ARCHIVES as _HARVEST_ARCHIVES
+from core._harvest import _ENGINES as _HARVEST_ENGINES
 from uuid import getnode
 from random import randrange, shuffle
 from .options import UFONetOptions
@@ -560,6 +563,9 @@ TCP/UDP floods and UDP amplification.
 WORKFLOW:
  1) Recruit zombies:
       ./ufonet --harvest 'site.com'    harvest candidate zombies from web archives
+      ./ufonet --harvest-loop         dork + harvest FOREVER (watchlist/interval)
+      ./ufonet --harvest-loop --harvest-interval 300 --harvest-cwes '601,918,79'
+                                       which weakness classes to dork too
       ./ufonet -t botnet/zombies.txt   validate them (only the vulnerable are kept)
  2) Recon a target:
       ./ufonet -i <url>                inspect (web-server recon, biggest file)
@@ -1224,40 +1230,44 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
             return
 
         # harvest [Zombies] (open-redirect) from web archives for a target domain
-        if options.harvest:
-            from core._harvest import harvest as _harvest_urls, load_params as _harvest_params
-            try:
-                targets = [t.strip() for t in options.harvest.replace(',', ' ').split() if t.strip()]
-                params = _harvest_params()
-                zombies = []
-                for dom in targets:
-                    print('='*44)
-                    print("\n[AI] Harvesting 'zombies' (open-redirect) from web archives: " + dom + "\n")
-                    print('='*44 + '\n')
-                    cands = _harvest_urls(dom, params=params, log=lambda m: print(m))
-                    print("\n[Info] [AI] " + str(len(cands)) + " candidate(s) from " + dom + "\n")
-                    for c in cands:
-                        if c not in zombies:
-                            zombies.append(c)
-                f = open(self.zombies_file, 'r'); zz = f.read().splitlines(); f.close()
-                zombies_found = [z for z in zombies if z not in zz]
-                print('='*62)
-                print("\n- Victims found:", len(zombies_found), "\n")
-                print('='*62 + '\n')
-                if zombies_found:
-                    if not self.options.forceyes:
-                        reply = input("[AI] Do you want to check if NEW possible zombies are valid? (Y/n)\n")
-                    else:
-                        reply = "Y"
-                    if reply not in ("n", "N"):
-                        print("\n" + '='*44)
-                        self.testing(zombies_found)
-                else:
-                    print("[Info] [AI] NOT any NEW possible zombies found -> [Exiting!]\n")
-            except Exception:
-                print("\n[Error] [AI] Something wrong harvesting!\n")
-                if DEBUG == True:
-                    traceback.print_exc()
+        if options.harvest or options.harvestloop:
+            if options.harvestloop:
+                self.harvest_loop()
+            else:
+                from core._harvest import harvest as _harvest_urls, load_params as _harvest_params
+                try:
+                    targets = [t.strip() for t in options.harvest.replace(',', ' ').split() if t.strip()]
+                    params = _harvest_params()
+                    engines = self.dork_engines()
+                    zombies = []
+                    for dom in targets:
+                        print('='*44)
+                        print("\n[AI] Harvesting 'zombies' (open-redirect) from web archives: " + dom + "\n")
+                        print('='*44 + '\n')
+                        cands = _harvest_urls(dom, params=params, log=lambda m: print(m), engines=engines)
+                        print("\n[Info] [AI] " + str(len(cands)) + " candidate(s) from " + dom + "\n")
+                        for c in cands:
+                            if c not in zombies:
+                                zombies.append(c)
+                    f = open(self.zombies_file, 'r'); zz = f.read().splitlines(); f.close()
+                    zombies_found = [z for z in zombies if z not in zz]
+                    print('='*62)
+                    print("\n- Victims found:", len(zombies_found), "\n")
+                    print('='*62 + '\n')
+                    if zombies_found:
+                        if not self.options.forceyes:
+                            reply = input("[AI] Do you want to check if NEW possible zombies are valid? (Y/n)\n")
+                        else:
+                            reply = "Y"
+                        if reply not in ("n", "N"):
+                            print("\n" + '='*44)
+                            self.testing(zombies_found)
+                        else:
+                            print("[Info] [AI] NOT any NEW possible zombies found -> [Exiting!]\n")
+                except Exception:
+                    print("\n[Error] [AI] Something wrong harvesting!\n")
+                    if DEBUG == True:
+                        traceback.print_exc()
 
         # test web 'zombie' servers -> show statistics
         if options.test: 
@@ -1873,6 +1883,30 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
         stats_json_file.write(json.dumps(data))
         stats_json_file.close()
 
+    def auto_harvest_start(self):
+        """Constant harvesting: with a watchlist present the daemon starts with
+        the GUI (and keeps the swarm growing without any click)."""
+        watchfile = getattr(self.options, 'harvestwatch', None) or 'botnet/harvest.txt'
+        doms = self.harvest_watchlist(watchfile)
+        if not doms:
+            return
+        try:
+            subprocess.call("pkill -f 'ufonet --harvest-loop'", shell=True)
+        except Exception:
+            pass
+        every = int(getattr(self.options, 'harvestinterval', 600) or 600)
+        print("\n[Info] [AI] AUTO-HARVEST daemon -> [ON]: " + ', '.join(doms)
+              + " (every " + str(every) + "s)\n")
+        try:
+            with open('/tmp/out', 'a') as _lf:
+                _lf.write("[AI] AUTO-HARVEST daemon started: " + ', '.join(doms) + "\n")
+            subprocess.Popen([sys.executable, '-u', os.path.abspath('ufonet'), '--harvest-loop',
+                              '--harvest-watchlist', watchfile, '--harvest-interval', str(every),
+                              '--force-yes'],
+                             stdout=open('/tmp/out', 'a'), stderr=subprocess.STDOUT)
+        except Exception as e:
+            print("[Warning] [AI] Cannot start harvest daemon: " + str(e) + "\n")
+
     def create_web_interface(self):
         # launch webserver+gui
         from .webgui import ClientThread
@@ -1884,6 +1918,10 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
             tcpsock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             tcpsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             tcpsock.bind((host,port))
+            try:
+                self.auto_harvest_start() # always-on harvesting
+            except Exception:
+                pass
             while True:
                 tcpsock.listen(4)
                 (clientsock, (ip, port)) = tcpsock.accept()
@@ -2720,7 +2758,7 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
             else:
                 f.write("<TBD:dork-?redirect_uri=>" + os.linesep)
             f.close()
-        if options.harvest: # append only new zombies to list
+        if options.harvest or options.harvestloop: # append only new zombies to list
             f = open(self.zombies_file)
             zombies_on_file = f.read().splitlines()
             with open(self.zombies_file, "a") as zombie_list: 
@@ -2729,6 +2767,183 @@ Full reference: ./ufonet --help    Examples: ./ufonet --examples
                         zombie_list.write(zombie + os.linesep)
                         self.scanned_zombies = self.scanned_zombies + 1 # update scanner stats only with new zombies (harvesting)
             f.close()
+
+    def harvest_watchlist(self, path=None):
+        """Domains to harvest constantly (one per line, '#' comments allowed)."""
+        path = path or getattr(self.options, 'harvestwatch', None) or 'botnet/harvest.txt'
+        doms = []
+        try:
+            with open(path, encoding='utf-8') as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith('#'):
+                        continue
+                    doms.append(line)
+        except Exception:
+            pass
+        return doms
+
+    def dork_engines(self):
+        """Which search engines to dork with (default: all of them)."""
+        raw = str(getattr(self.options, 'dorkengines', '') or '').strip().lower()
+        if not raw or raw in ('all', '*'):
+            return list(_HARVEST_ENGINES)
+        if raw in ('none', 'off', 'no'):
+            return []
+        return [e.strip() for e in raw.split(',') if e.strip()]
+
+    def cwe_files(self):
+        """botnet/cwe-*.txt files actually in use."""
+        try:
+            out=[f for f in os.listdir('botnet') if f.startswith('cwe-') and f.endswith('.txt')]
+        except Exception:
+            out=[]
+        return sorted(out)
+
+    def extract_cwes(self):
+        """Vectors harvested per weakness class: {cwe: [urls]}."""
+        res={}
+        for fn in self.cwe_files():
+            cwe=fn[len('cwe-'):-4]
+            try:
+                with open('botnet/'+fn, encoding='utf-8') as f:
+                    res[cwe]=[l.strip() for l in f if l.strip() and not l.startswith('<TBD')]
+            except Exception:
+                res[cwe]=[]
+        return res
+
+    def update_cwes(self, cwe, vectors):
+        """Append only new vectors of a weakness class to its botnet list."""
+        fn='botnet/cwe-'+str(cwe)+'.txt'
+        try:
+            on_file=[l.strip() for l in open(fn, encoding='utf-8').read().splitlines()] if os.path.exists(fn) else []
+        except Exception:
+            on_file=[]
+        added=0
+        with open(fn,'a') as f:
+            for v in vectors:
+                if v not in on_file:
+                    f.write(v + os.linesep)
+                    on_file.append(v)
+                    added+=1
+        return added
+
+    def harvest_round(self, domains, params=None):
+        """One harvest cycle (dork -> collect -> test -> append). Returns # of new zombies."""
+        from core._harvest import harvest as _harvest_urls
+        engines = self.dork_engines()
+        zombies = []
+        for dom in domains:
+            print('=' * 44)
+            print("\n[AI] Harvesting 'zombies' (open-redirect) via dorks from: " + dom + "\n")
+            print('=' * 44 + '\n')
+            try:
+                cands = _harvest_urls(dom, params=params, log=lambda m: print(m), engines=engines)
+            except Exception:
+                cands = []
+            print("\n[Info] [AI] " + str(len(cands)) + " candidate(s) from " + dom + "\n")
+            for c in cands:
+                if c not in zombies:
+                    zombies.append(c)
+        # other weakness classes: dorked candidates (stored for manual validation)
+        cwes = [c for c in self.cwe_selection() if c != '601']
+        if cwes:
+            print('[AI] Dorking other weakness classes: ' + ', '.join('CWE-'+c for c in cwes))
+        for c in cwes:
+            try:
+                prof=_cwe_profile(c)
+                print('-'*62)
+                print('[AI] CWE-' + str(c) + ' / ' + prof['name'])
+                print('-'*62)
+                from core._harvest import harvest_cwe as _hc
+                cands=[]
+                for _d in (domains or ['']):
+                    cands += _hc(_d, c, log=lambda m: print(m), engines=self.dork_engines())
+                cands=[x for i,x in enumerate(cands) if x not in cands[:i]]
+                if cands:
+                    new=self.update_cwes(c, cands)
+                    print("[Info] [AI] CWE-" + str(c) + " -> " + str(new) + " new vector(s) stored ("
+                          + prof['file'] + ")\n")
+                else:
+                    print("[Info] [AI] CWE-" + str(c) + " -> no vectors this round\n")
+            except Exception:
+                print("\n[Error] [AI] Something wrong dorking CWE-" + str(c) + "!\n")
+                if DEBUG == True:
+                    traceback.print_exc()
+        f = open(self.zombies_file, 'r'); zz = f.read().splitlines(); f.close()
+        zombies_found = [z for z in zombies if z not in zz]
+        print('=' * 62)
+        print("\n- New victims found:", len(zombies_found), "\n")
+        print('=' * 62 + '\n')
+        if zombies_found:
+            try:
+                self.testing(zombies_found) # only verified open-redirects get appended
+            except Exception:
+                print("\n[Error] [AI] Something wrong testing new zombies!\n")
+                if DEBUG == True:
+                    traceback.print_exc()
+        else:
+            print("[Info] [AI] No NEW zombies this round...\n")
+        return len(zombies_found)
+
+    def cwe_selection(self):
+        """Active weakness classes (--harvest-cwes '601,918' | default: all enabled)."""
+        raw=str(getattr(self.options,'harvestcwes','') or '').strip()
+        return _cwe_enabled(raw if raw else None)
+
+    def harvest_loop(self):
+        """Constant, unattended harvesting: watchlist + n rounds every interval."""
+        from core._harvest import load_params as _harvest_params
+        interval = int(getattr(self.options, 'harvestinterval', 600) or 600)
+        if interval < 30:
+            interval = 30 # do not hammer the archive APIs
+        watchfile = getattr(self.options, 'harvestwatch', None) or 'botnet/harvest.txt'
+        domains = self.harvest_watchlist(watchfile)
+        extra = [t.strip() for t in str(getattr(self.options, 'harvest', '') or '').replace(',', ' ').split() if t.strip()]
+        domains = extra + [d for d in domains if d not in extra]
+        if not domains:
+            print("\n[Error] [AI] No domains to harvest!\n")
+            print(" Add them (one per line) to: " + watchfile + "\n")
+            return
+        params = _harvest_params(getattr(self.options, 'dorks', None) or 'botnet/dorks.txt')
+        self._harvest_stop = False
+        print('=' * 62)
+        print("\n[AI] AUTO-HARVEST DAEMON -> [ON]\n")
+        print(" Domains :", ', '.join(domains))
+        print(" Dorks   :", len(params), "open-redirect patterns")
+        print(" Engines :", (", ".join(self.dork_engines()) or "none"))
+        print(" Archives:", ", ".join(_HARVEST_ARCHIVES))
+        print(" Interval:", interval, "seconds")
+        print(" CWEs    :", ", ".join("CWE-"+c for c in self.cwe_selection()))
+        print(" Stop    : Ctrl-C (or: pkill -f 'ufonet --harvest-loop')\n")
+        print('=' * 62 + '\n')
+        cycle = 0
+        total = 0
+        while not self._harvest_stop:
+            cycle += 1
+            print("\n" + '#' * 62)
+            print("[AI] HARVEST CYCLE #" + str(cycle) + " -> " + time.strftime('%Y-%m-%d %H:%M:%S'))
+            print('#' * 62)
+            try:
+                total += self.harvest_round(domains, params)
+            except KeyboardInterrupt:
+                print("\n[AI] Harvest loop stopped by user -> [Exiting!]\n")
+                break
+            except Exception:
+                print("\n[Error] [AI] Something wrong harvesting!\n")
+                if DEBUG == True:
+                    traceback.print_exc()
+            print("[Info] [AI] Session total new zombies: " + str(total) + "\n")
+            print("[Info] [AI] Next harvest cycle in " + str(interval) + " seconds... (Ctrl-C to stop)\n")
+            try:
+                for _i in range(interval):
+                    if self._harvest_stop:
+                        break
+                    time.sleep(1)
+            except KeyboardInterrupt:
+                print("\n[AI] Harvest loop stopped by user -> [Exiting!]\n")
+                break
+        print("\n[Info] [AI] AUTO-HARVEST DAEMON -> [OFF]\n")
 
     def update_rpcs(self, rpcs_ready):
         # update rpcs on file

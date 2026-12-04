@@ -18,6 +18,7 @@ function toggleAllWeapons(on){WEAPONS.forEach(function(w){var e=document.getElem
 (function(){
   var navs=document.querySelectorAll('[data-view]');
   function show(v){
+    window._curStation=v;
     document.querySelectorAll('.view').forEach(function(x){x.classList.remove('on');});
     var el=document.getElementById('v-'+v); if(el)el.classList.add('on');
     document.querySelectorAll('.station').forEach(function(s){s.classList.toggle('on', s.getAttribute('data-view')===v);});
@@ -35,6 +36,9 @@ function stopAll(){
   try{if(window._reconTimer){clearTimeout(window._reconTimer);window._reconTimer=null;}}catch(e){}
   try{if(window._pollTimer){clearTimeout(window._pollTimer);window._pollTimer=null;}}catch(e){}
   try{if(window._attackTimer){clearTimeout(window._attackTimer);window._attackTimer=null;}}catch(e){}
+  try{if(window._harvestFeedTimer){clearInterval(window._harvestFeedTimer);window._harvestFeedTimer=null;}}catch(e){}
+  try{_opToggle('harvest_loop_button','harvest_loop_stop',false);}catch(e){}
+  try{_st('a-mode','-');_st('a-status','STOPPED');}catch(e){}
   try{var x=new XMLHttpRequest();x.open('GET','/cmd_stop',true);x.send();}catch(e){}
   try{document.querySelectorAll('.stop').forEach(function(b){b.classList.remove('on');});}catch(e){}
   try{['attack_button','inspect_button','harvest_button','xray_button'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='';});}catch(e){}
@@ -140,6 +144,35 @@ function harvestFire(){
   _log('[AI] Harvesting zombies from web archives: '+d+' ...');_opToggle('harvest_button','harvest_stop',true);
   _reconRun('cmd_harvest','cmd_harvest_update',q,'harvest · '+d,true,function(){_st('a-status','DONE');_opToggle('harvest_button','harvest_stop',false);});
 }
+// constant, unattended harvesting (watchlist + interval)
+function _watchDomains(){
+  var w=_val('harvest_watch').trim();
+  var list=w?w.split(/[,\s]+/).filter(function(x){return x;}):[];
+  var single=_val('harvest_domain').trim();
+  if(single&&list.indexOf(single)<0)list.push(single);
+  return list;
+}
+function harvestLoopFire(){
+  var doms=_watchDomains();
+  if(!doms.length){window.alert('Add at least one domain to the AUTO-HARVEST watchlist.');return;}
+  var every=_val('harvest_every').trim();
+  var q='domain='+encodeURIComponent(doms.join(','))+'&loop=1'+(every?('&every='+encodeURIComponent(every)):'');
+  _st('a-mode','AUTO-HARVEST (LOOP)');_st('a-status','HARVESTING ∞');
+  _log('[AI] AUTO-HARVEST engaged: '+doms.join(', ')+' every '+(every||600)+'s — runs until STOP.');
+  _opToggle('harvest_loop_button','harvest_loop_stop',true);
+  try{localStorage.setItem('ufonet_harvest_watch',doms.join(','));localStorage.setItem('ufonet_harvest_every',every||'600');}catch(e){}
+  var f=document.getElementById('exfeed');
+  _reconRun('cmd_harvest','cmd_harvest_update',q,'auto-harvest · '+doms.join(', '),true,function(){
+    var txt=(f&&f.textContent||''); // loop never ends; keep streaming
+  });
+  // loop mode never prints 'End of harvest', so refresh the feed continuously
+  if(window._harvestFeedTimer){clearInterval(window._harvestFeedTimer);}
+  window._harvestFeedTimer=setInterval(function(){
+    try{var x=new XMLHttpRequest();x.open('GET','/cmd_harvest_update',true);x.onreadystatechange=function(){
+      if(x.readyState===4&&x.status===200){var box=document.querySelector('#exfeed pre.rfout');if(box){var t=x.responseText.replace(/<\/?pre>/gi,'');if(t.trim())box.textContent=t.slice(-4000);}}
+    };x.send();}catch(e){}
+  },4000);
+}
 function xrayFire(){
   var t=_val('xray_target');
   if(!t){window.alert('Enter a target, e.g. http://site.com');return;}
@@ -191,16 +224,72 @@ function powerOn(){if(actx)return;try{actx=new (window.AudioContext||window.webk
   vbus.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(actx.destination);vbus.connect(actx.destination);}
 document.body.addEventListener('click',powerOn);
 
+// ---- COMMS console: station navigation made easy -------------------------
+var STATIONS=[
+ {id:'explore',name:'EXPLORE',words:['explore','research','recon','inspect','scan','xray','intel'],hint:'target research: web-server recon, port scan, zombie harvest'},
+ {id:'botnet',name:'BOTNET',words:['botnet','map','swarm','warroom','home','dock','tactical','fleet'],hint:'tactical map of your swarm'},
+ {id:'attack',name:'ATTACK',words:['attack','arsenal','fire','weapons','strike','kill','target'],hint:'load weapons and FIRE'}
+];
+var CMDS=['help','clear','status','go','cd','explore','inspect','xray','harvest','botnet','attack','stop','about','motto','exit'];
+var _hist=[],_histi=0;
+function _curStation(){return window._curStation||'explore';}
+function findStation(q){
+  q=(q||'').toLowerCase().trim(); if(!q)return null;
+  if(q==='1'||q==='2'||q==='3')return STATIONS[parseInt(q,10)-1];
+  var s=STATIONS.filter(function(x){return x.id===q;})[0]; if(s)return s;
+  s=STATIONS.filter(function(x){return x.words.indexOf(q)>=0;})[0]; if(s)return s;
+  s=STATIONS.filter(function(x){return x.words.some(function(w){return w.indexOf(q)===0;})})[0]; if(s)return s;
+  return STATIONS.filter(function(x){return x.id.indexOf(q)===0;})[0]||null;
+}
+function goStation(s,extra){
+  if(window._deckShow)window._deckShow(s.id);
+  window._curStation=s.id;
+  document.querySelectorAll('.station').forEach(function(x){x.classList.toggle('on',x.getAttribute('data-view')===s.id);});
+  _log('[AI] -> '+s.name+(extra?(' · '+extra):(' — '+s.hint)));
+}
+function stationList(){
+  return STATIONS.map(function(s,i){return (i+1)+') '+s.name+'  →  go '+s.id+'  (aka '+(s.words.slice(0,4).join(', '))+') — '+s.hint;}).join('\n');
+}
+function _suggest(q,list){
+  q=(q||'').toLowerCase(); if(!q)return null;
+  var best=null,bs=-1;
+  list.forEach(function(w){
+    var sc=w.indexOf(q)===0?2:(w.indexOf(q)>0?1:0);
+    if(sc>bs){bs=sc;best=w;}
+  });
+  return bs>0?best:null;
+}
 function shellExec(raw){
   var parts=raw.trim().split(/\s+/), cmd=(parts[0]||'').toLowerCase(), arg=parts.slice(1).join(' ');
-  var go=window._deckShow||function(){};
-  var STATIONS=['explore','botnet','attack'];
-  if(cmd==='help'||cmd==='?'){
-    _log('commands: help | clear | status | go <station> | explore <url> | attack <url> | botnet');
-    _log('stations: '+STATIONS.join(' '));
+  var phrase=(parts.join(' ').match(/zombie|dork|auto|harvest|loop|constant/)&&(cmd+':'+arg))||'';
+  // multi-word phrases first: 'zombie harvest', 'dork <domain>', 'auto harvest', 'harvest loop'
+  if(/^(zombie|auto)[ _-]?harvest/.test(raw.trim().toLowerCase())||/^harvest (loop|auto|constant)/.test(raw.trim().toLowerCase())){
+    var rest=raw.trim().split(/\s+/).slice(1).join(' ');
+    if(/loop|auto|constant/.test(raw.toLowerCase())){harvestLoopFire();return;}
+    shellExec('harvest '+rest);return;
+  }
+  if(/^dork/.test(cmd)){ // 'dork <domain>' -> harvest with dorking engines
+    var d=cmd==='dork'?arg:(cmd==='dorking'?arg:'');
+    if(d){var hd=document.getElementById('harvest_domain');if(hd)hd.value=d;}
+    _log('[AI] Dorking search engines + archives for: '+(d||'(watchlist)')+' ...');
+    harvestFire();return;
+  }
+  var byStation=findStation(cmd);
+  if(cmd==='help'||cmd==='?'||cmd==='commands'||cmd==='stations'||cmd==='ls'||cmd==='nav'){
+    _log('[AI] STATIONS (click the rail, press 1/2/3, or type):');
+    _log(stationList());
+    _log('[AI] COMMANDS:');
+    _log('  go <station> | cd <station> | 1|2|3 ....... jump to a station (bare "go" lists them)');
+    _log('  explore <url> | inspect <url> | xray <url> [ports] | harvest <domain> | attack <url>');
+    _log('  status ................................. swarm counters');
+    _log('  clear .................................. wipe this console');
+    _log('  stop ................................... halt every running operation');
+    _log('  about | motto | exit');
+    _log('[AI] tip: TAB completes commands/stations, UP/DOWN recalls history.');
+    _log('[AI] tip: paste a bare url (http://site.com) or domain (site.com) and it will be routed for you.');
     return;
   }
-  if(cmd==='clear'){var l=document.getElementById('log');if(l)l.innerHTML='';return;}
+  if(cmd==='clear'||cmd==='cls'){var l=document.getElementById('log');if(l)l.innerHTML='';return;}
   if(cmd==='status'){
     var panel=document.querySelector('.statside');
     if(panel){
@@ -209,17 +298,140 @@ function shellExec(raw){
     }else{var s=(typeof total_zombies!=='undefined')?total_zombies:'?';_log('[AI] swarm: '+s+' units');}
     return;
   }
-  if(cmd==='go'){
-    var v=(arg||'').toLowerCase();
-    if(STATIONS.indexOf(v)>=0){go(v);_log('[AI] -> '+v);}
-    else _log("[AI] unknown station: '"+arg+"' (type help)");
+  if(cmd==='go'||cmd==='cd'||cmd==='dock'||cmd==='open'){
+    if(!arg&&byStation&&cmd!=='go'&&cmd!=='cd'){goStation(byStation);return;}
+    if(!arg){_log('[AI] you are at: '+_curStation().toUpperCase());_log(stationList());return;}
+    var s=findStation(arg);
+    if(s){goStation(s);}
+    else{
+      _log("[AI] unknown station: '"+arg+"'");
+      var sw=STATIONS.reduce(function(a,x){return a.concat(x.words.concat(x.id));},[]);
+      var near=_suggest(arg,sw);
+      if(near){var d=STATIONS.filter(function(x){return x.id===near||x.words.indexOf(near)>=0;})[0];if(d){_log("[AI] did you mean: 'go "+d.id+"'?  (type help)");return;}}
+      _log('[AI] valid stations:');_log(stationList());
+    }
     return;
   }
-  if(cmd==='explore'||cmd==='inspect'){go('explore');if(arg){var at=document.getElementById('atarget');if(at)at.value=arg;}_log('[AI] -> explore'+(arg?(' · '+arg):''));return;}
-  if(cmd==='attack'||cmd==='target'){go('attack');if(arg){var t=document.getElementById('target');if(t)t.value=arg;}_log('[AI] -> attack'+(arg?(' · '+arg):''));return;}
-  if(STATIONS.indexOf(cmd)>=0){go(cmd);_log('[AI] -> '+cmd);return;}
-  _log("[AI] unknown command: '"+cmd+"' - type help");
+  if(cmd==='explore'||cmd==='inspect'||cmd==='scan'||cmd==='research'||cmd==='xray'){
+    var st=findStation('explore');
+    if(cmd==='xray'){goStation(st,'X-RAY port scan');if(arg){var xt=document.getElementById('xray_target');if(xt)xt.value=arg;}}
+    else{goStation(st,'target research');if(arg){var at=document.getElementById('atarget');if(at)at.value=arg;}}
+    return;
+  }
+  if(cmd==='harvest'||cmd==='zombies'){
+    var st2=findStation('explore');
+    goStation(st2,'zombie harvest');
+    if(arg){var hd=document.getElementById('harvest_domain');if(hd)hd.value=arg;}
+    else{_log('[AI] usage: harvest <domain>  e.g. harvest site.com');}
+    return;
+  }
+  if(cmd==='attack'||cmd==='fire'||cmd==='arsenal'||cmd==='weapons'){
+    var st3=findStation('attack');
+    if(arg&&!/^https?:\/\//.test(arg))arg='http://'+arg;
+    goStation(st3,arg||'arsenal ready');
+    if(arg){var t=document.getElementById('target');if(t)t.value=arg;}
+    return;
+  }
+  if(cmd==='stop'||cmd==='halt'){stopAll();return;}
+  if(cmd==='engines'||cmd==='sources'){
+    _log('[AI] DORKING ENGINES ('+['google','ddg','bing','brave','startpage','searx','mojeek','yahoo',
+      'baidu','sogou','so360','naver','daum','yahoo_jp','goo_jp','yandex','seznam','mailru','qwant'].length+'):');
+    _log('  western   : google, ddg, bing, brave, startpage, searx, mojeek, yahoo, qwant');
+    _log('  asian     : baidu, sogou(so.com), so360, naver, daum, yahoo_jp, goo_jp, yandex, seznam, mailru');
+    _log('[AI] ARCHIVES (wayback alternatives):');
+    _log('  wayback (CDX, matchType=domain) | commoncrawl (5 indexes) | otx | urlscan');
+    _log('  arquivo.pt (CDX + versionHistory) | memento (TimeTravel) | archive-it (timemap)');
+    _log('[AI] anti-bot pages: solved in YOUR browser (hand-off), archives keep harvesting.');
+    _log('[AI] restrict with: --dork-engines bing,ddg,naver   (or --dork-engines none)');
+    return;
+  }
+  if(cmd==='about'||cmd==='version'){_log('[AI] UFONet v2.1 [W4R] W4Rr00M — https://ufonet.03c8.net');return;}
+  if(cmd==='cwe'||cmd==='cwes'){
+    goStation(findStation('explore'),'weakness classes');
+    var q=arg.replace(/\s+/g,'');
+    if(q){var hd=document.getElementById('harvest_domain');if(hd)hd.value=q;}
+    _log('[AI] Weakness classes harvested by the daemon:');
+    _log('  CWE-601  URL Redirection (Open Redirect) -> botnet/zombies.txt  [verified live]');
+    _log('  CWE-918  SSRF            -> botnet/cwe-918.txt');
+    _log('  CWE-79   XSS             -> botnet/cwe-79.txt');
+    _log('  CWE-89   SQL Injection   -> botnet/cwe-89.txt');
+    _log('  CWE-22   Path Traversal  -> botnet/cwe-22.txt');
+    _log('  CWE-434  File Upload     -> botnet/cwe-434.txt');
+    _log('  CWE-200  Info Exposure   -> botnet/cwe-200.txt');
+    _log('  CWE-611  XXE             -> botnet/cwe-611.txt');
+    _log('  CWE-1321 Prototype Poll. -> botnet/cwe-1321.txt');
+    _log('[AI] usage: dork <domain> (601) | cwe 918 <domain> | enable/disable in botnet/cwes.txt');
+    if(q)_log('[AI] dorking '+q+' ...'),setTimeout(function(){harvestLoopFire();},400);
+    return;
+  }
+  if(/^cwe[\- ]?\d+/.test(cmd)){ // 'cwe918 example.com' / 'cwe 918 example.com'
+    var m=cmd.match(/(\d{1,4})/);
+    var cid=m?m[1]:'';
+    var dm=arg&&!/^\d+$/.test(arg.split(' ')[0])?arg:arg.replace(/^\d+\s*/,'');
+    if(dm){var h2=document.getElementById('harvest_domain');if(h2)h2.value=dm;}
+    _log('[AI] -> CWE-'+cid+' harvest of '+(dm||'watchlist')+' (candidates, manual validation)');
+    return;
+  }
+  if(cmd==='motto'){var _ms=(typeof MOTTOS!=='undefined'&&MOTTOS.length)?MOTTOS:['Si vis pacem, para bellum!'];_log('« '+_ms[Math.floor(Math.random()*_ms.length)]+' »');return;}
+  if(cmd==='exit'||cmd==='quit'||cmd==='bye'){_log('[AI] comms channel stays open. Close the tab or STOP to halt.');return;}
+  if(byStation){goStation(byStation);return;}
+  if(/^https?:\/\/\S+$/.test(raw.trim())){shellExec('attack '+raw.trim());return;}
+  if(/^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$/i.test(raw.trim())){shellExec('harvest '+raw.trim());_log('[AI] (routed a bare domain to HARVEST — use "attack <url>" to strike it)');return;}
+  _log("[AI] unknown command: '"+cmd+"'");
+  var d2=_suggest(cmd,CMDS.concat(['go','help','status','clear']));
+  _log(d2?("[AI] did you mean: '"+d2+"'?  (type help)"):'[AI] type help for the station list.');
 }
 
 var _sh=document.getElementById('sh');
-if(_sh){_sh.addEventListener('keydown',function(e){if(e.key==='Enter'){var cmd=_sh.value.trim();_sh.value='';if(!cmd)return;_log('cmdr@ufonet:~$ '+cmd);shellExec(cmd);}});}
+if(_sh){
+  _sh.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){
+      var cmd=_sh.value.trim();_sh.value='';_histi=_hist.length;
+      if(!cmd)return;
+      if(_hist[_hist.length-1]!==cmd)_hist.push(cmd);
+      _log('cmdr@ufonet:~$ '+cmd);shellExec(cmd);
+    }
+    else if(e.key==='Tab'){
+      e.preventDefault();
+      var v=_sh.value.toLowerCase(),parts=v.split(/\s+/),base=(parts[0]||''),rest=parts.slice(1).join(' ');
+      var m=parts[1]!==undefined?rest:base;
+      if(parts[1]!==undefined){
+        var sts=STATIONS.filter(function(s){return s.words.concat(s.id).some(function(w){return w.indexOf(m)===0;});});
+        if(sts.length===1){_sh.value=base+' '+sts[0].id+' ';}
+        else if(sts.length>1){_log('[AI] stations matching "'+m+'": '+sts.map(function(s){return s.id;}).join(' | '));}
+        else{_log('[AI] no station matching "'+m+'" — try: '+STATIONS.map(function(s){return s.id;}).join(', '));}
+      }
+      else{
+        var hits=CMDS.filter(function(w){return w.indexOf(m)===0;});
+        if(hits.length===1){_sh.value=hits[0]+' ';}
+        else if(hits.length>1){_log('[AI] commands: '+hits.join('  '));}
+        else{_log('[AI] no completion for "'+m+'" (type help)');}
+      }
+    }
+    else if(e.key==='ArrowUp'){e.preventDefault();if(_hist.length){_histi=Math.max(0,_histi-1);_sh.value=_hist[_histi]||'';}}
+    else if(e.key==='ArrowDown'){e.preventDefault();if(_hist.length){_histi=Math.min(_hist.length,_histi+1);_sh.value=_histi<_hist.length?_hist[_histi]:'';}}
+  });
+}
+// number keys switch stations when not typing into a field
+document.addEventListener('keydown',function(e){
+  var t=e.target;
+  if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;
+  if(e.key==='1'||e.key==='2'||e.key==='3'){var s=STATIONS[parseInt(e.key,10)-1];if(s)goStation(s);}
+  if(e.key==='?'){_log('[AI] type: help');}
+});
+
+// always-on harvesting: restore the watchlist and engage the daemon on boot
+(function(){
+  function _restore(){
+    try{
+      var w=localStorage.getItem('ufonet_harvest_watch');
+      var e=localStorage.getItem('ufonet_harvest_every');
+      if(w){var a=document.getElementById('harvest_watch');if(a)a.value=w;}
+      if(e){var b=document.getElementById('harvest_every');if(b)b.value=e;}
+      var c=document.getElementById('harvest_auto');
+      if(w&&c&&c.checked){setTimeout(function(){harvestLoopFire();},3500);}
+    }catch(e){}
+  }
+  if(document.readyState==='complete'||document.readyState==='interactive'){setTimeout(_restore,600);}
+  else{document.addEventListener('DOMContentLoaded',function(){setTimeout(_restore,600);});}
+})();

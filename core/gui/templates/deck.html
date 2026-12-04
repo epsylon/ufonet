@@ -73,6 +73,7 @@
         <div class="field"><label>TARGET</label><input type="text" id="atarget" placeholder="http(s)://target[:port]"><button id="inspect_button" class="fire sm" onclick="exploreFire()">◤ INSPECT ◢</button><button id="explore_stop" class="stop sm" onclick="stopAll()">◼ STOP</button></div>
         <div class="field"><label>XRAY</label><input type="text" id="xray_target" placeholder="http(s)://target[:port]"><input type="text" id="xray_ports" class="portrange" placeholder="ports 1-1024"><button id="xray_button" class="fire sm" onclick="xrayFire()">◤ XRAY ◢</button><button id="xray_stop" class="stop sm" onclick="stopAll()">◼ STOP</button></div>
         <div class="field"><label>HARVEST</label><input type="text" id="harvest_domain" placeholder="e.g. site.com"><button id="harvest_button" class="fire sm" onclick="harvestFire()">◤ HARVEST ◢</button><button id="harvest_stop" class="stop sm" onclick="stopAll()">◼ STOP</button></div>
+        <div class="field"><label>AUTO-HARVEST</label><input type="text" id="harvest_watch" placeholder="watchlist domains: site.com, shop.other.com" style="flex:1"><input type="text" id="harvest_every" class="portrange" placeholder="secs" value="600"><label class="chk"><input type="checkbox" id="harvest_auto" checked> always-on</label><button id="harvest_loop_button" class="fire sm" onclick="harvestLoopFire()">◤ LOOP ◢</button><button id="harvest_loop_stop" class="stop sm" onclick="stopAll()">◼ STOP</button></div>
         <div class="reconfeed" id="exfeed">◈ recon feed — INSPECT or XRAY a target, or HARVEST a domain's web archives to find zombies…</div>
       </div>
       <div class="side">
@@ -85,7 +86,7 @@
   <div class="comms collapsed">
     <div class="hd" onclick="toggleComms()">◈ [AI] COMMS<span class="commstog"></span></div>
     <div class="ufo_msg_div log" id="log"></div>
-    <div class="prompt"><span class="pr">cmdr@ufonet:~$</span><input id="sh" autocomplete="off" spellcheck="false" placeholder="type a UFONet command..."><span class="cur">▊</span></div>
+    <div class="prompt"><span class="pr">cmdr@ufonet:~$</span><input id="sh" autocomplete="off" spellcheck="false" placeholder="help · go explore/botnet/attack · 1 2 3 · TAB completes · UP recalls"><span class="cur">▊</span></div>
   </div>
 </div>
 

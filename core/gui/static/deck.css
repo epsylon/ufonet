@@ -113,7 +113,7 @@ body.mapfull #v-botnet .side{display:none}
 .reconlink{display:inline-block;background:red;color:yellow;text-decoration:none;font-weight:bold;font-size:12px;letter-spacing:1px;border:2px solid yellow;padding:8px 13px;margin-top:4px}
 .reconlink:hover{background:#ff3838;color:#fff;border-color:#fff}
 .comms{grid-column:1/3;grid-row:3;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--edge-dim);min-height:0;clip-path:polygon(1% 0,99% 0,100% 100%,0 100%)}
-.log{flex:1;overflow:auto;padding:6px 14px;font-size:12px;line-height:1.4;color:var(--grn-soft)}.log b{color:#eafff2}
+.log{flex:1;overflow:auto;padding:6px 14px;font-size:12px;line-height:1.4;color:var(--grn-soft);white-space:pre-wrap}.log b{color:#eafff2}
 .commlinks{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 .prompt{border-top:1px solid var(--edge-dim);padding:7px 14px;color:var(--grn);font-size:12px;display:flex;align-items:center}
 .prompt input{flex:1;background:transparent;border:0;outline:none;color:var(--grn-soft);font-family:var(--mono);font-size:12px}

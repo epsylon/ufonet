@@ -7,6 +7,47 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
+import os, sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+VENV_DIR = os.path.join(ROOT, "venv")
+VENV_PY = os.path.join(VENV_DIR, "bin", "python3")
+
+# libs the deck needs; a bare system python (e.g. Debian's python3 without pip)
+# cannot import them, so re-launch inside the local 'venv' created by setup.py
+NEEDED = ("maxminddb", "requests", "whois", "scapy", "dns", "pycurl")
+
+def _in_venv():
+    try:
+        return os.path.realpath(sys.executable).startswith(os.path.realpath(VENV_DIR) + os.sep)
+    except Exception:
+        return False
+
+def _missing():
+    import importlib.util
+    missing = []
+    for _m in NEEDED:
+        try:
+            if importlib.util.find_spec(_m) is None:
+                missing.append(_m)
+        except Exception:
+            missing.append(_m)
+    return missing
+
+if os.path.isfile(VENV_PY) and not _in_venv():
+    _miss = _missing()
+    if _miss:
+        print("[AI] Missing in system python3: " + ", ".join(_miss))
+        print("[AI] Re-launching with the local virtual environment: " + VENV_PY + "\n")
+        try:
+            sys.stdout.flush() # keep the notice visible after os.execv
+        except Exception:
+            pass
+        try:
+            os.execv(VENV_PY, [VENV_PY, '-u'] + sys.argv) # keep stdout line-buffered for tee'd/GUI output
+        except OSError as e:
+            print("[AI] Could not switch to the venv (" + str(e) + ") -> continuing anyway\n")
+
 from core.main import UFONet
 
 if __name__ == "__main__":
