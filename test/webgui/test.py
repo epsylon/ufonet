@@ -11,7 +11,7 @@ err = []
 REACHABLE = ["/", "/gui"]
 REMOVED = ["/stats", "/blackholes", "/requests", "/attack", "/board", "/grid", "/links",
            "/wargames", "/globalnet", "/radar", "/games", "/ranking", "/inspect", "/help", "/shop",
-           "/author", "/faq", "/news", "/missions", "/tv", "/streams"]
+           "/author", "/faq", "/news", "/missions", "/tv"]
 KEEP_CMDS = ["cmd_attack", "cmd_army_check", "cmd_abduction", "cmd_inspect", "cmd_harvest", "cmd_xray", "cmd_stop"]
 
 reachable, removed = {}, {}

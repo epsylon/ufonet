@@ -19,7 +19,7 @@ rounds = 7
 
 with http_target() as (port, counter):
     target = f"http://127.0.0.1:{port}/test"
-    ionize(h, target, rounds, None)
+    ionize(h, target, rounds, None, 5)
     _deadline = time.time() + 3
     while counter["get"] < rounds and time.time() < _deadline:
         time.sleep(0.1)

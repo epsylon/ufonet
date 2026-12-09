@@ -304,7 +304,6 @@ Puedes probar tu lista de zombies "X-RPCs" lanzando:
  - RIPV1:      https://en.wikipedia.org/wiki/Routing_Information_Protocol
  - SPRAY:      https://en.wikipedia.org/wiki/Denial-of-service_attack#Reflected_attack
  - MIDDLEBOX:  https://en.wikipedia.org/wiki/Network_middlebox
- - DBSTRESS:   https://en.wikipedia.org/wiki/SQL_injection
  - GETBULK:    https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol
 
 [DoS] inundaciones directas:
@@ -312,6 +311,7 @@ Puedes probar tu lista de zombies "X-RPCs" lanzando:
  - LORIS:      https://en.wikipedia.org/wiki/Slowloris_(software)
  - SLOWREAD:   https://en.wikipedia.org/wiki/Slowloris_(software)
  - GOLDENEYE:  https://en.wikipedia.org/wiki/Denial-of-service_attack#Application-layer_attacks
+ - DBSTRESS:   https://en.wikipedia.org/wiki/Stress_testing_(software)
  - RAPIDRESET: https://en.wikipedia.org/wiki/HTTP/2
  - UFOSYN:     https://en.wikipedia.org/wiki/SYN_flood
  - XMAS:       https://en.wikipedia.org/wiki/Christmas_tree_packet
@@ -326,6 +326,9 @@ Puedes probar tu lista de zombies "X-RPCs" lanzando:
  - SACKPANIC:  https://en.wikipedia.org/wiki/Transmission_Control_Protocol
  - RUDY:       https://en.wikipedia.org/wiki/R-U-Dead-Yet
  - PIPELINE:   https://en.wikipedia.org/wiki/HTTP_pipelining
+ - TELNETIAC:  https://en.wikipedia.org/wiki/Telnet
+ - ULTRAUDP:   https://en.wikipedia.org/wiki/UDP_flood_attack
+ - DUKENUKE:   https://en.wikipedia.org/wiki/Sockstress
 
 Todos los ataques pueden ser combinados haciendo que UFONet utilice distintas técnicas de DDoS y DoS, al mismo tiempo.
 
@@ -354,8 +357,7 @@ Para lanzarla usa:
 
       ./ufonet --gui
 
-Ésto abrirá una pestaña (o una ventana nueva) en tu navegador por defecto con el "Command Deck"
-(War Room), una interfaz de panel único conectada al núcleo:
+Ésto abrirá una pestaña (o una ventana nueva) en tu navegador por defecto con el "Command Deck", una interfaz de panel único conectada al núcleo:
 
  - BOTNET: mapamundi que sitúa tu "nave madre" y las localizaciones del ejército
  - ATTACK: lanza cualquier arma del arsenal contra un objetivo (con chequeo previo)
@@ -366,6 +368,13 @@ Para lanzarla usa:
 ###############################
 # Timelog
 ###############################
+
+--------------------------
+04.12.2026 : v.2.2 (Ali3n AC4d3My B0Tn€T!)
+--------------------------
+ + GUI rediseñada: interfaz "Alien Academy"
+ + Arsenal: 3 ataques Extra nuevos -> DUKENUKE, TELNETIAC, ULTRAUDP (43 en total)
+ + Refuerzo de seguridad de la GUI web (CSRF, inyección de comandos, path traversal, XSS)
 
 --------------------------
 30.11.2026 : v.2.1 (W4Rr00M!)
@@ -492,7 +501,7 @@ Para lanzarla usa:
 ###############################
 
 - BP<3
-- UFo & Mandingo & Ikujam
+- UFo & Ikujam
 - Phineas Fisher ;-)
 - The Shadow Brokers (TSB) ;_)
 - World Wide Antifas >-)

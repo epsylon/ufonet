@@ -4,7 +4,7 @@ function $t(name) { return document.getElementsByTagName(name); }
 function $c(code) { return String.fromCharCode(code); }
 function $h(value) { return ('0'+Math.max(0,Math.min(255,Math.round(value))).toString(16)).slice(-2); }
 function _i(id,value) { $t('div')[id].innerHTML+=value; }
-function _h(value) { return !hires?value:Math.round(value/2); }
+function _h(value) { return !window.hires?value:Math.round(value/2); }
 
 function get_screen_size()
 	{
@@ -17,7 +17,8 @@ var url=document.location.href;
 
 var flag=true;
 var test=true;
-var n=parseInt((url.indexOf('n=')!=-1)?url.substring(url.indexOf('n=')+2,((url.substring(url.indexOf('n=')+2,url.length)).indexOf('&')!=-1)?url.indexOf('n=')+2+(url.substring(url.indexOf('n=')+2,url.length)).indexOf('&'):url.length):512);
+var n=parseInt((url.indexOf('n=')!=-1)?url.substring(url.indexOf('n=')+2,((url.substring(url.indexOf('n=')+2,url.length)).indexOf('&')!=-1)?url.indexOf('n=')+2+(url.substring(url.indexOf('n=')+2,url.length)).indexOf('&'):url.length):512,10);
+if(isNaN(n)||n<1){n=512;}
 var w=0;
 var h=0;
 var x=0;
@@ -62,6 +63,7 @@ function init()
 		star[i][4]=0;
 		}
 	var starfield=$i('starfield');
+	if(!starfield) return;
 	starfield.style.position='absolute';
 	starfield.width=w;
 	starfield.height=h;
@@ -72,6 +74,7 @@ function init()
 
 function anim()
 	{
+	if(!context) return;
 	mouse_x=cursor_x-x;
 	mouse_y=cursor_y-y;
 	context.fillRect(0,0,w,h);
@@ -82,7 +85,7 @@ function anim()
 		star_y_save=star[i][4];
 		star[i][0]+=mouse_x>>4; if(star[i][0]>x<<1) { star[i][0]-=w<<1; test=false; } if(star[i][0]<-x<<1) { star[i][0]+=w<<1; test=false; }
 		star[i][1]+=mouse_y>>4; if(star[i][1]>y<<1) { star[i][1]-=h<<1; test=false; } if(star[i][1]<-y<<1) { star[i][1]+=h<<1; test=false; }
-		star[i][2]-=star_speed; if(star[i][2]>z) { star[i][2]-=z; test=false; } if(star[i][2]<0) { star[i][2]+=z; test=false; }
+		star[i][2]-=star_speed; if(star[i][2]>z) { star[i][2]-=z; test=false; } if(star[i][2]<=0) { star[i][2]+=z; test=false; }
 		star[i][3]=x+(star[i][0]/star[i][2])*star_ratio;
 		star[i][4]=y+(star[i][1]/star[i][2])*star_ratio;
 		if(star_x_save>0&&star_x_save<w&&star_y_save>0&&star_y_save<h&&test)
@@ -95,7 +98,8 @@ function anim()
 			context.closePath();
 			}
 		}
-	timeout=setTimeout('anim()',fps);
+	if(timeout){clearTimeout(timeout);}
+	timeout=setTimeout(anim,fps);
 	}
 
 function release()
@@ -116,8 +120,10 @@ function start()
 
 function resize()
 	{
-	w=parseInt((url.indexOf('w=')!=-1)?url.substring(url.indexOf('w=')+2,((url.substring(url.indexOf('w=')+2,url.length)).indexOf('&')!=-1)?url.indexOf('w=')+2+(url.substring(url.indexOf('w=')+2,url.length)).indexOf('&'):url.length):get_screen_size()[0]);
-	h=parseInt((url.indexOf('h=')!=-1)?url.substring(url.indexOf('h=')+2,((url.substring(url.indexOf('h=')+2,url.length)).indexOf('&')!=-1)?url.indexOf('h=')+2+(url.substring(url.indexOf('h=')+2,url.length)).indexOf('&'):url.length):get_screen_size()[1]);
+	w=parseInt((url.indexOf('w=')!=-1)?url.substring(url.indexOf('w=')+2,((url.substring(url.indexOf('w=')+2,url.length)).indexOf('&')!=-1)?url.indexOf('w=')+2+(url.substring(url.indexOf('w=')+2,url.length)).indexOf('&'):url.length):get_screen_size()[0],10);
+	h=parseInt((url.indexOf('h=')!=-1)?url.substring(url.indexOf('h=')+2,((url.substring(url.indexOf('h=')+2,url.length)).indexOf('&')!=-1)?url.indexOf('h=')+2+(url.substring(url.indexOf('h=')+2,url.length)).indexOf('&'):url.length):get_screen_size()[1],10);
+	if(isNaN(w)||w<1){w=get_screen_size()[0];}
+	if(isNaN(h)||h<1){h=get_screen_size()[1];}
 	x=Math.round(w/2);
 	y=Math.round(h/2);
 	z=(w+h)/2;

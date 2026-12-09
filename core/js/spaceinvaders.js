@@ -74,13 +74,12 @@ Game.prototype.moveToState = function(state) {
  
    //  If we are in a state, leave it.
    if(this.currentState() && this.currentState().leave) {
-     this.currentState().leave(game);
-     this.stateStack.pop();
+     this.currentState().leave(this);
    }
    
    //  If there's an enter function for the new state, call it.
    if(state.enter) {
-     state.enter(game);
+     state.enter(this);
    }
  
    //  Set the current state.
@@ -132,7 +131,7 @@ function GameLoop(game) {
         var dt = 1 / game.config.fps;
 
         //  Get the drawing context.
-        var ctx = this.gameCanvas.getContext("2d");
+        var ctx = game.gameCanvas.getContext("2d");
         
         //  Update if we have an update function. Also draw
         //  if we have a draw function.
@@ -149,7 +148,7 @@ Game.prototype.pushState = function(state) {
 
     //  If there's an enter function for the new state, call it.
     if(state.enter) {
-        state.enter(game);
+        state.enter(this);
     }
     //  Set the current state.
     this.stateStack.push(state);
@@ -160,7 +159,7 @@ Game.prototype.popState = function() {
     //  Leave and pop the state.
     if(this.currentState()) {
         if(this.currentState().leave) {
-            this.currentState().leave(game);
+            this.currentState().leave(this);
         }
 
         //  Set the current state.
@@ -194,6 +193,7 @@ Game.prototype.touchend = function(s) {
 };
 
 Game.prototype.touchmove = function(e) {
+	if(!e.changedTouches || !e.changedTouches[0]) return;
 	var currentX = e.changedTouches[0].pageX;
     if (this.previousX > 0) {
         if (currentX > this.previousX) {
@@ -275,7 +275,7 @@ GameOverState.prototype.draw = function(game, dt, ctx) {
 
     ctx.font="30px Arial";
     ctx.fillStyle = '#ffffff';
-    ctx.textBaseline="center"; 
+    ctx.textBaseline="middle"; 
     ctx.textAlign="center"; 
     ctx.fillText("Game Over!", game.width / 2, game.height/2 - 40); 
     ctx.font="16px Arial";
@@ -333,8 +333,8 @@ PlayState.prototype.enter = function(game) {
     this.rocketMaxFireRate = this.config.rocketMaxFireRate + 0.4 * limitLevel;
 
     //  Create the invaders.
-    var ranks = this.config.invaderRanks + 0.1 * limitLevel;
-    var files = this.config.invaderFiles + 0.2 * limitLevel;
+    var ranks = Math.floor(this.config.invaderRanks + 0.1 * limitLevel);
+    var files = Math.floor(this.config.invaderFiles + 0.2 * limitLevel);
     var invaders = [];
     for(var rank = 0; rank < ranks; rank++){
         for(var file = 0; file < files; file++) {
@@ -363,7 +363,7 @@ PlayState.prototype.update = function(game, dt) {
         this.ship.x += this.shipSpeed * dt;
     }
     if(game.pressedKeys[KEY_SPACE]) {
-        this.fireRocket();
+        this.fireRocket(game);
     }
 
     //  Keep the ship in bounds.
@@ -589,7 +589,7 @@ PlayState.prototype.keyDown = function(game, keyCode) {
 
     if(keyCode == KEY_SPACE) {
         //  Fire!
-        this.fireRocket();
+        this.fireRocket(game);
     }
     if(keyCode == 80) {
         //  Push the pause state.
@@ -601,7 +601,8 @@ PlayState.prototype.keyUp = function(game, keyCode) {
 
 };
 
-PlayState.prototype.fireRocket = function() {
+PlayState.prototype.fireRocket = function(game) {
+    game = game || window.game;
     //  If we have no last rocket time, or the last rocket time 
     //  is older than the max rocket rate, we can fire.
     if(this.lastRocketTime === null || ((new Date()).valueOf() - this.lastRocketTime) > (1000 / this.rocketMaxFireRate))
@@ -780,35 +781,38 @@ function Sounds() {
 Sounds.prototype.init = function() {
 
     //  Create the audio context, paying attention to webkit browsers.
-    context = window.AudioContext || window.webkitAudioContext;
+    var context = window.AudioContext || window.webkitAudioContext;
+    if(!context) { return; }
     this.audioContext = new context();
+    if(this.audioContext.resume) { try { this.audioContext.resume(); } catch(e) {} }
     this.mute = false;
 };
 
 Sounds.prototype.loadSound = function(name, url) {
 
-    //  Reference to ourselves for closures.
-    var self = this;
-
-    //  Create an entry in the sounds object.
+    var ctx = this.audioContext;
     this.sounds[name] = null;
-
-    //  Create an asynchronous request for the sound.
-    var req = new XMLHttpRequest();
-    req.open('GET', url, true);
-    req.responseType = 'arraybuffer';
-    req.onload = function() {
-        self.audioContext.decodeAudioData(req.response, function(buffer) {
-            self.sounds[name] = {buffer: buffer};
-        });
-    };
-    try {
-      req.send();
-    } catch(e) {
-      console.log("An exception occured getting sound the sound " + name + " this might be " +
-         "because the page is running from the file system, not a webserver.");
-      console.log(e);
+    if(!ctx) { return; }
+    var specs = {shoot:0.12, bang:0.14, explosion:0.42};
+    var dur = specs[name] || 0.12;
+    var sr = ctx.sampleRate;
+    var len = Math.max(1, Math.floor(sr * dur));
+    var buf = ctx.createBuffer(1, len, sr);
+    var d = buf.getChannelData(0);
+    for(var i = 0; i < len; i++) {
+        var t = i / sr, p = i / len, v = 0;
+        if(name === 'shoot') {
+            var f = 900 - 680 * p;
+            v = (Math.sin(2 * Math.PI * f * t) >= 0 ? 1 : -1) * 0.35 * Math.pow(1 - p, 2.2);
+        } else if(name === 'bang') {
+            var fb = 420 - 260 * p;
+            v = ((Math.sin(2 * Math.PI * fb * t) >= 0 ? 1 : -1) * 0.5 + (Math.random() * 2 - 1) * 0.5) * 0.4 * Math.pow(1 - p, 2.2);
+        } else {
+            v = ((Math.random() * 2 - 1) * 0.75 + Math.sin(2 * Math.PI * (120 - 60 * p) * t) * 0.25) * 0.45 * Math.pow(1 - p, 1.6);
+        }
+        d[i] = Math.max(-1, Math.min(1, v));
     }
+    this.sounds[name] = {buffer: buf};
 };
 
 Sounds.prototype.playSound = function(name) {

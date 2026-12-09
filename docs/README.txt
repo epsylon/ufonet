@@ -302,7 +302,6 @@ You can test your list of 'XML-RPCs zombies' launching:
  - RIPV1:      https://en.wikipedia.org/wiki/Routing_Information_Protocol
  - SPRAY:      https://en.wikipedia.org/wiki/Denial-of-service_attack#Reflected_attack
  - MIDDLEBOX:  https://en.wikipedia.org/wiki/Network_middlebox
- - DBSTRESS:   https://en.wikipedia.org/wiki/SQL_injection
  - GETBULK:    https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol
 
 [DoS] direct floods:
@@ -310,6 +309,7 @@ You can test your list of 'XML-RPCs zombies' launching:
  - LORIS:      https://en.wikipedia.org/wiki/Slowloris_(software)
  - SLOWREAD:   https://en.wikipedia.org/wiki/Slowloris_(software)
  - GOLDENEYE:  https://en.wikipedia.org/wiki/Denial-of-service_attack#Application-layer_attacks
+ - DBSTRESS:   https://en.wikipedia.org/wiki/Stress_testing_(software)
  - RAPIDRESET: https://en.wikipedia.org/wiki/HTTP/2
  - UFOSYN:     https://en.wikipedia.org/wiki/SYN_flood
  - XMAS:       https://en.wikipedia.org/wiki/Christmas_tree_packet
@@ -324,6 +324,9 @@ You can test your list of 'XML-RPCs zombies' launching:
  - SACKPANIC:  https://en.wikipedia.org/wiki/Transmission_Control_Protocol
  - RUDY:       https://en.wikipedia.org/wiki/R-U-Dead-Yet
  - PIPELINE:   https://en.wikipedia.org/wiki/HTTP_pipelining
+ - TELNETIAC:  https://en.wikipedia.org/wiki/Telnet
+ - ULTRAUDP:   https://en.wikipedia.org/wiki/UDP_flood_attack
+ - DUKENUKE:   https://en.wikipedia.org/wiki/Sockstress
 
 All ways could be combined, so UFONet can attack DDoS and DoS, at the same time.
 
@@ -352,8 +355,7 @@ To launch it use:
 
       ./ufonet --gui
 
-This will open a tab on your default browser with the "Command Deck" (War Room), a
-single-panel interface wired to the core:
+This will open a tab on your default browser with the "Command Deck", a single-panel interface wired to the core:
 
  - BOTNET: world map plotting your "mothership" and the army locations
  - ATTACK: launch any weapon of the arsenal against a target (with a pre-flight check)
@@ -364,6 +366,13 @@ single-panel interface wired to the core:
 ###############################
 # Timelog
 ###############################
+
+--------------------------
+04.12.2026 : v.2.2 (Ali3n AC4d3My B0Tn€T!)
+--------------------------
+ + GUI redesigned: "Alien Academy" interface
+ + Arsenal: 3 new Extra Attacks -> DUKENUKE, TELNETIAC, ULTRAUDP (43 total)
+ + Web GUI security hardening (CSRF, command injection, path traversal, XSS)
 
 --------------------------
 30.11.2026 : v.2.1 (W4Rr00M!)
@@ -491,7 +500,7 @@ single-panel interface wired to the core:
 ###############################
 
 - BP<3
-- UFo & Mandingo & Ikujam
+- UFo & Ikujam
 - Phineas Fisher ;-)
 - The Shadow Brokers (TSB) ;_)
 - World Wide Antifas >-)

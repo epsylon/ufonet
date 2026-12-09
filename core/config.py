@@ -16,14 +16,15 @@ _SETTINGS = Settings()
 
 DESCRIPTION = '\n{(D)enial(OFF)ensive(S)ervice[ToolKit]}-{by_(io=psy+/03c8.net)}'
 MOTTO = '  w3ap0n1z1ng l33t/h4ckt1v1sts/cr4ck3rs/sK1ds...\n    4 pWn1ng c0rrupt$/g0vs/evilC0rps...\n              8======D  $1nce: 2013 <-'
-VERSION = '\nVersion: 2.1 ' + "▼ " + '[W4R] W4Rr00M ' + "▼" + '\n'
+VERSION = '\nVersion: 2.2 ' + "▼ " + '[AC4B] Ali3n AC4d3My B0Tn€T ' + "▼" + '\n'
 
 TOOLS = ["CYPTER", "NETWORK", "XRAY", "INSPECTOR", "ABDUCTOR", "AI.BOTNET", "AI.GUI", "AI.STATS", "AI.EVASIVE"]
 WEAPONS = ["FRAGGLE", "TACHYON", "MONLIST", "SMURF", "SNIPER",
            "MEMCACHED", "CHARGEN", "CLDAP", "SSDP", "QOTD", "TFTP", "WSDISCO", "COAP", "MSSQL", "ARMS", "PLEX", "NETBIOS", "RIPV1",
            "SPRAY", "MIDDLEBOX", "SACKPANIC", "GETBULK", "DBSTRESS",
            "LOIC", "LORIS", "SLOWREAD", "GOLDENEYE", "RAPIDRESET",
-           "UFOSYN", "XMAS", "NUKE", "UFOACK", "UFORST", "FINFLOOD", "DROPER", "OVERLAP", "PINGER", "UFOUDP", "RUDY", "PIPELINE"]
+           "UFOSYN", "XMAS", "NUKE", "UFOACK", "UFORST", "FINFLOOD", "DROPER", "OVERLAP", "PINGER", "UFOUDP", "RUDY", "PIPELINE",
+           "TELNETIAC", "ULTRAUDP", "DUKENUKE"]
 
 def extract_tools():
     return len(TOOLS)
@@ -85,6 +86,9 @@ def extra_weapons():
     eweapons += '\n     _> UFOUDP                       * [ DoS] UDP Flooder'
     eweapons += '\n     _> RUDY                         * [ DoS] HTTP Slow POST (R-U-Dead-Yet)'
     eweapons += '\n     _> PIPELINE                     * [ DoS] HTTP Request Pipelining'
+    eweapons += '\n     _> TELNETIAC                    * [ DoS] Telnet IAC Negotiation Flooder'
+    eweapons += '\n     _> ULTRAUDP                     * [ DoS] UDP Datagram Flooder'
+    eweapons += '\n     _> DUKENUKE                     * [ DoS] TCP Slot Exhauster'
     return eweapons
 
 def electronic_botnet(zombies, droids, ucavs, aliens, rpcs, dnss, ntps, snmps):
@@ -118,7 +122,7 @@ def formula_x_energy(y_energy): # X-Energy Final Formula
 
 def build_parser():
     s = _SETTINGS
-    parser = argparse.ArgumentParser(prog='./ufonet', description=DESCRIPTION)
+    parser = argparse.ArgumentParser(prog='./ufonet', description=DESCRIPTION, formatter_class=lambda prog: argparse.HelpFormatter(prog, max_help_position=40))
     parser.motto = MOTTO
     parser.version = VERSION
     parser.zombies = count_lines(s.zombies_file)
@@ -149,6 +153,7 @@ def build_parser():
     parser.add_argument("--test-ufonet", action="store_true", dest="testufonet", help="run the UFONet test suite")
     parser.add_argument("--check-tor", action="store_true", dest="checktor", help="check to see if Tor is used properly")
     parser.add_argument("--force-ssl", action="store_true", dest="forcessl", help="force usage of SSL/HTTPS requests")
+    parser.add_argument("--disable-ssl", action="store_true", dest="disablessl", help="disable TLS verification on HTTP requests")
     parser.add_argument("--force-yes", action="store_true", dest="forceyes", help="set 'YES' to all questions")
     parser.add_argument("--gui", action="store_true", dest="web", help="start GUI (UFONet Web Interface)")
     parser.add_argument("--gui-host", dest="gui_host", help="bind the GUI (default: 127.0.0.1)")
@@ -167,6 +172,8 @@ def build_parser():
     group1.add_argument("--threads", dest="threads", type=int, help="Max number of concurrent HTTP requests (default: 5)")
     group1.add_argument("--delay", dest="delay", type=int, help="Delay between each HTTP request (default: 0)")
     group1.add_argument("--rps", dest="rps", type=float, help="Max requests per second to deploy on a round (default: NONE)")
+    group1.add_argument("--allow-private", action="store_true", dest="allowprivate", help="allow private/loopback/link-local targets")
+    group1.add_argument("--net-workers", dest="networkers", type=int, help="Workers per attack module (default: 32)", metavar="N")
     group2 = parser.add_argument_group("*Recruit 'Zombies'*")
     group2.add_argument("--harvest", dest="harvest", help="Harvest 'zombies' from web archives (ex: --harvest 'site.com')")
     group3 = parser.add_argument_group("*Test Botnet*")
@@ -235,6 +242,9 @@ def build_parser():
     group8.add_argument("--ufoudp", dest="ufoudp", help="[ DoS] 'UDP flood' (ex: --ufoudp 101)", metavar="N")
     group8.add_argument("--rudy", dest="rudy", help="[ DoS] 'HTTP slow POST body' (ex: --rudy 101)", metavar="N")
     group8.add_argument("--pipeline", dest="pipeline", help="[ DoS] 'HTTP request pipelining flood' (ex: --pipeline 101)", metavar="N")
+    group8.add_argument("--telnetiac", dest="telnetiac", help="[ DoS] 'Telnet IAC flood' (ex: --telnetiac 60)", metavar="N")
+    group8.add_argument("--ultraudp", dest="ultraudp", help="[ DoS] 'High-rate UDP flood' (ex: --ultraudp 60)", metavar="N")
+    group8.add_argument("--dukenuke", dest="dukenuke", help="[ DoS] 'TCP slot exhaustion' (ex: --dukenuke 60)", metavar="N")
     return parser
 
 def parse_args(user_args=None):

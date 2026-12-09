@@ -16,11 +16,14 @@ Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 KEY_SIZE = 32
 BLOCK_SIZE = 16
 MAC_SIZE = 20
+SALT_SIZE = 16
+PBKDF2_ITERS = 200000
+MAGIC = b'UFO1'
 
 import base64
 import hmac
 from os import urandom
-from hashlib import sha1, sha256
+from hashlib import sha1, sha256, pbkdf2_hmac
 from Cryptodome.Cipher import AES
 
 def hmac_sha1(key, msg):
@@ -36,6 +39,10 @@ def derive_keys(key):
     h.update('mac'.encode('utf-8'))
     mac_key = h.digest()
     return (cipher_key, mac_key)
+
+def derive_keys_kdf(key, salt):
+    master = pbkdf2_hmac('sha256', key, salt, PBKDF2_ITERS, dklen=64)
+    return (master[:32], master[32:])
 
 def generate_key():
     return base64.b64encode(urandom(KEY_SIZE))
@@ -61,18 +68,17 @@ class Cipher(object):
         return self.text
 
     def encrypt(self):
-        if BLOCK_SIZE + len(self.text) + MAC_SIZE > 105:
-            self.text = self.text[:105 - BLOCK_SIZE - MAC_SIZE]
-        (cipher_key, mac_key) = derive_keys(self.key)
+        salt = urandom(SALT_SIZE)
+        (cipher_key, mac_key) = derive_keys_kdf(self.key, salt)
         iv = urandom(BLOCK_SIZE)
         aes = AES.new(cipher_key, self.mode, iv)
         ciphertext = aes.encrypt(self.text)
-        mac = hmac_sha1(mac_key, iv + ciphertext)
-        return base64.b64encode(iv + ciphertext + mac)
+        mac = hmac_sha1(mac_key, salt + iv + ciphertext)
+        return base64.b64encode(MAGIC + salt + iv + ciphertext + mac)
 
     def decrypt(self):
         try:
-            iv_ciphertext_mac = base64.b64decode(self.text)
+            blob = base64.b64decode(self.text)
         except Exception:
             try:
                 padding = len(self.text) % 4
@@ -82,21 +88,31 @@ class Cipher(object):
                     self.text += b'=='
                 elif padding == 3:
                     self.text += b'='
-                iv_ciphertext_mac = base64.b64decode(self.text)
+                blob = base64.b64decode(self.text)
             except TypeError:
                 return None
-        iv = iv_ciphertext_mac[:BLOCK_SIZE]
-        ciphertext = iv_ciphertext_mac[BLOCK_SIZE:-MAC_SIZE]
-        mac = iv_ciphertext_mac[-MAC_SIZE:]
-        (cipher_key, mac_key) = derive_keys(self.key)
-        expected_mac = hmac_sha1(mac_key, iv + ciphertext)
-        if mac != expected_mac:
+        if blob.startswith(MAGIC):
+            body = blob[len(MAGIC):]
+            salt = body[:SALT_SIZE]
+            rest = body[SALT_SIZE:]
+            iv = rest[:BLOCK_SIZE]
+            ciphertext = rest[BLOCK_SIZE:-MAC_SIZE]
+            mac = rest[-MAC_SIZE:]
+            (cipher_key, mac_key) = derive_keys_kdf(self.key, salt)
+            expected_mac = hmac_sha1(mac_key, salt + iv + ciphertext)
+        else:
+            iv = blob[:BLOCK_SIZE]
+            ciphertext = blob[BLOCK_SIZE:-MAC_SIZE]
+            mac = blob[-MAC_SIZE:]
+            (cipher_key, mac_key) = derive_keys(self.key)
+            expected_mac = hmac_sha1(mac_key, iv + ciphertext)
+        if not hmac.compare_digest(mac, expected_mac):
             return None
         aes = AES.new(cipher_key, self.mode, iv)
         return aes.decrypt(ciphertext)
 
 if __name__ == "__main__":
-    print("\nUFONet Crypter (AES256+HMAC-SHA1) -> (140 plain text chars = 69 encrypted chars)\n")
+    print("\nUFONet Crypter (AES256-CFB + HMAC-SHA1, PBKDF2 key)\n")
     text = str(input("-> Enter TEXT: "))
     input_key = str(input("\n-> Enter KEY: "))
     key = base64.b64encode(input_key.encode('utf-8'))

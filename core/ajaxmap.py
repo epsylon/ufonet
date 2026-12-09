@@ -9,7 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import socket, threading, re, os, time, base64, traceback, random
+import socket, threading, re, os, time, base64, traceback, random, tarfile
 import webbrowser, subprocess, json, sys, shlex
 import urllib.request, urllib.error
 from urllib.parse import urlparse as urlparse
@@ -18,6 +18,22 @@ from core._ensure import ensure
 
 # geoip backend: '.mmdb' read with maxminddb
 MMDB_CITY, MMDB_ASN = 'maps/city.mmdb', 'maps/asn.mmdb'
+
+def _js(v):
+    return json.dumps(str(v)).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+
+def extract_maps(archive, dest='maps'):
+    with tarfile.open(archive) as tar:
+        base = os.path.realpath(dest)
+        safe = []
+        for m in tar.getmembers():
+            if not (m.isfile() or m.isdir()):
+                continue
+            target = os.path.realpath(os.path.join('.', m.name))
+            if target == base or target.startswith(base + os.sep):
+                safe.append(m)
+        tar.extractall(members=safe)
+        return [m.name for m in safe]
 
 def geo_db_paths():
     if os.path.exists(MMDB_CITY) and os.path.exists(MMDB_ASN):
@@ -28,8 +44,11 @@ def load_reader(path):
     m = ensure('maxminddb')
     if m is None:
         print("\n[Error] [AI] Cannot import lib: maxminddb. \n\n To install it try:\n\n $ 'sudo apt-get install python3-maxminddb'\n")
-        sys.exit(2)
-    return MMDBReader(m.open_database(path))
+        return None
+    try:
+        return MMDBReader(m.open_database(path))
+    except Exception:
+        return None
 
 class MMDBReader(object):
     # reads a maxminddb City/ASN db -> record_by_addr(ip) / org_by_addr(ip)
@@ -117,6 +136,9 @@ class AjaxMap(object):
                 self._geoip = load_reader(city_db)
             if self._geoasn == None :
                 self._geoasn = load_reader(asn_db)
+            if self._geoip is None:
+                self._geoipstatus='nomap'
+                return self._geoipstatus
             if os.path.exists("maps.downloadmsg") :
                 os.remove("maps.downloadmsg")
             self._geoipstatus='ok'
@@ -164,7 +186,11 @@ class AjaxMap(object):
         if not fetched:
             print(("[Error] [AI] Something wrong fetching maps from remote servers! -> [Aborting!]"), "\n")
             return False #sys.exit(2)
-        subprocess.call(shlex.split('tar zxfv maps.tar.gz'))
+        try:
+            extract_maps('maps.tar.gz')
+        except Exception:
+            print(("[Error] [AI] Something wrong extracting maps! -> [Aborting!]"), "\n")
+            return False
         print("\n[Info] [AI] [Control] GeoIP maps and databases -> [OK!]\n")
         # set geoip data sources
         city_db, asn_db = geo_db_paths()
@@ -270,14 +296,16 @@ class AjaxMap(object):
         ret = ""
         gz = self.geo_ip(z)
         if gz is not None and gz['latitude']!= '-':
-            ret = "Zombies.add('"+str(z)+"',Array(new L.LatLng("+str(gz['latitude'])+","+str(gz['longitude'])+"),'"+str(gz['city'])+"','"+str(gz['country'])+"','"+str(gz['country_code'])+"','"+str(gz['asn'])+"','"+str(gz['ip'])+"','"+str(gz['host_name'])+"'))\n"
+            ret = "Zombies.add("+_js(z)+",Array(new L.LatLng("+str(gz['latitude'])+","+str(gz['longitude'])+"),"+_js(gz['city'])+","+_js(gz['country'])+","+_js(gz['country_code'])+","+_js(gz['asn'])+","+_js(gz['ip'])+","+_js(gz['host_name'])+"))\n"
         else:
-            ret += "dead_zombies.push('"+z+"')\n"
-        ret += "last_zombie = '"+z+"'\n"
+            ret += "dead_zombies.push("+_js(z)+")\n"
+        ret += "last_zombie = "+_js(z)+"\n"
         return ret
 
     # fetches next zombie from list (using all types of zombies)
     def get_next_zombie(self,name):
+        if not self.zombies:
+            return None
         if name in self.zombies:
             for z in self.zombies:
                 if name == None:
@@ -296,8 +324,8 @@ class AjaxMap(object):
                 return "[Info] [AI] [Control] Geoip data download! -> [OK!]<br/>"
         if 'stats' in list(pGet.keys()):
             stat='<script>$(".ufo_stat_div").show()</script>'
-            if os.path.exists('/tmp/ufonet.html'):
-                for x in open(r'/tmp/ufonet.html').readlines():
+            if os.path.exists('core/json/ufonet.html'):
+                for x in open(r'core/json/ufonet.html').readlines():
                     stat = stat + x
             else:
                 stat="<i>[Info] [AI] [Control] Generating statistics... -> [Waiting!]</i>"
@@ -307,8 +335,8 @@ class AjaxMap(object):
             if self.get_status() == "nomap":
                 dljs+="$('#ufomsg').load('/js/ajax.js?fetchgeoip=')\n"
             if 'doll' in list(pGet.keys()):
-                dljs+="$('#ufomsg').load('/js/ajax.js?fetchdoll="+pGet['doll']+"')\n"
-                dljs+="doll=new Doll('"+pGet["doll"]+"')\n"
+                dljs+="$('#ufomsg').load("+_js("/js/ajax.js?fetchdoll="+pGet['doll'])+")\n"
+                dljs+="doll=new Doll("+_js(pGet["doll"])+")\n"
             return "[Info] [AI] GeoIP data download in progress...<br><i>See console for errors</i>+<script>"+dljs+"</script>"
         if 'zombie' in list(pGet.keys()):
             zn=base64.b64decode(pGet['zombie']).decode('utf-8')
@@ -317,7 +345,7 @@ class AjaxMap(object):
                 zombie=self.get_js(nzn)
                 return """ <script>
                 """+str(zombie)+"""
-                ufomsg('[Info] [AI] [Control] Adding zombie: """+str(nzn)+"""...')
+                ufomsg("""+_js("[Info] [AI] [Control] Adding zombie: "+str(nzn)+"...")+""")
                 </script>"""
             else:
                 return "<script>zdone=true\nufomsg('[Info] [AI] [Control] All zombies deployed! -> [OK!]')\n </script>\n"
@@ -333,9 +361,9 @@ class AjaxMap(object):
                 _lat = 0.0
                 _lon = 0.0
             return """ doll up !<script>
-doll.setData(Array(new L.LatLng("""+str(_lat)+","+str(_lon)+"),'"+target['city']+"','"+target['country']+"','"+target['country_code']+"','"+target['asn']+"','"+target['ip']+"','"+target['host_name']+"'))\nufomsg('[Info] Adding target: """+tn+"""...')\ndoll.show() </script>"""
+doll.setData(Array(new L.LatLng("""+str(_lat)+","+str(_lon)+"),"+_js(target['city'])+","+_js(target['country'])+","+_js(target['country_code'])+","+_js(target['asn'])+","+_js(target['ip'])+","+_js(target['host_name'])+"))\nufomsg("+_js("[Info] Adding target: "+str(tn)+"...")+")\ndoll.show() </script>"""
         if 'doll' in list(pGet.keys()):
             tn=pGet['doll']
             return """<script>
-doll=new Doll('"""+tn+"""')\n</script>"""
+doll=new Doll("""+_js(tn)+""")\n</script>"""
         return "\n"

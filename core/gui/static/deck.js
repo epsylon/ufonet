@@ -5,21 +5,22 @@ Copyright (c) 2013/2026 | psy <epsylon@riseup.net>
 var MOTTOS=["Si vis pacem, para bellum!","Non serviam!","Oderint dum metuant!","Homo homini lupus!","Audemus jura nostra defendere!","Omnia mutantur, nihil interit!","Unus pro omnibus, omnes pro uno!","Necessitas caret lege!","Iniqua nunquam regna perpetuo manent!","Ab uno disce omnes!","Aut simul stabunt aut simul cadent!","Sic parvis magna!","Descensus in cuniculi cavum"];
 (function(){var m=document.getElementById('bootmotto');if(!m)return;var L=(window.MOTTOS&&window.MOTTOS.length)?window.MOTTOS:MOTTOS;m.textContent='« '+L[Math.floor(Math.random()*L.length)]+' »';})();
 
-var WEAPONS=["dbstress","loic","loris","slowread","goldeneye","rapidreset","finflood","ufosyn","xmas","nuke","ufoack","uforst","droper","overlap","pinger","ufoudp","spray","smurf","fraggle","tachyon","monlist","sniper","memcached","chargen","cldap","ssdp","qotd","tftp","wsdisco","coap","mssql","arms","plex","netbios","ripv1","middlebox","sackpanic","getbulk","rudy","pipeline"];
+var WEAPONS=["dbstress","loic","loris","slowread","goldeneye","rapidreset","finflood","ufosyn","xmas","nuke","ufoack","uforst","droper","overlap","pinger","ufoudp","spray","smurf","fraggle","tachyon","monlist","sniper","memcached","chargen","cldap","ssdp","qotd","tftp","wsdisco","coap","mssql","arms","plex","netbios","ripv1","middlebox","sackpanic","getbulk","rudy","pipeline","telnetiac","ultraudp","dukenuke"];
 
-var WIKI={loic:"Low_Orbit_Ion_Cannon",loris:"Slowloris_(software)",slowread:"Slowloris_(software)",goldeneye:"Denial-of-service_attack#Application-layer_attacks",rapidreset:"HTTP/2",finflood:"Transmission_Control_Protocol#Connection_termination",ufosyn:"SYN_flood",xmas:"Christmas_tree_packet",nuke:"Sockstress",ufoack:"Denial-of-service_attack",uforst:"TCP_reset_attack",droper:"IP_fragmentation_attack",overlap:"IP_fragmentation_attack#Overlapping_fragment_attack",pinger:"Ping_flood",ufoudp:"UDP_flood_attack",spray:"Denial-of-service_attack#Reflected_attack",smurf:"Smurf_attack",fraggle:"Fraggle_attack",tachyon:"DNS_amplification_attack",monlist:"NTP_server_misuse_and_abuse",sniper:"Simple_Network_Management_Protocol",memcached:"Memcached",chargen:"Character_Generator_Protocol",cldap:"Lightweight_Directory_Access_Protocol",ssdp:"Simple_Service_Discovery_Protocol",qotd:"QOTD",tftp:"Trivial_File_Transfer_Protocol",wsdisco:"WS-Discovery",coap:"Constrained_Application_Protocol",mssql:"Microsoft_SQL_Server",arms:"Apple_Remote_Desktop",plex:"Plex_(software)",netbios:"NetBIOS",ripv1:"Routing_Information_Protocol",middlebox:"Network_middlebox",dbstress:"SQL_injection",sackpanic:"Transmission_Control_Protocol",getbulk:"Simple_Network_Management_Protocol",rudy:"R-U-Dead-Yet",pipeline:"HTTP_pipelining"};
+var WIKI={loic:"Low_Orbit_Ion_Cannon",loris:"Slowloris_(software)",slowread:"Slowloris_(software)",goldeneye:"Denial-of-service_attack#Application-layer_attacks",rapidreset:"HTTP/2",finflood:"Transmission_Control_Protocol#Connection_termination",ufosyn:"SYN_flood",xmas:"Christmas_tree_packet",nuke:"Sockstress",ufoack:"Denial-of-service_attack",uforst:"TCP_reset_attack",droper:"IP_fragmentation_attack",overlap:"IP_fragmentation_attack#Overlapping_fragment_attack",pinger:"Ping_flood",ufoudp:"UDP_flood_attack",spray:"Denial-of-service_attack#Reflected_attack",smurf:"Smurf_attack",fraggle:"Fraggle_attack",tachyon:"DNS_amplification_attack",monlist:"NTP_server_misuse_and_abuse",sniper:"Simple_Network_Management_Protocol",memcached:"Memcached",chargen:"Character_Generator_Protocol",cldap:"Lightweight_Directory_Access_Protocol",ssdp:"Simple_Service_Discovery_Protocol",qotd:"QOTD",tftp:"Trivial_File_Transfer_Protocol",wsdisco:"WS-Discovery",coap:"Constrained_Application_Protocol",mssql:"Microsoft_SQL_Server",arms:"Apple_Remote_Desktop",plex:"Plex_(software)",netbios:"NetBIOS",ripv1:"Routing_Information_Protocol",middlebox:"Network_middlebox",dbstress:"Stress_testing_(software)",sackpanic:"Transmission_Control_Protocol",getbulk:"Simple_Network_Management_Protocol",rudy:"R-U-Dead-Yet",pipeline:"HTTP_pipelining",telnetiac:"Telnet",ultraudp:"UDP_flood_attack",dukenuke:"Sockstress"};
 function wlink(w){return WIKI[w]?('https://en.wikipedia.org/wiki/'+WIKI[w]):('https://en.wikipedia.org/w/index.php?search='+encodeURIComponent(w+' denial of service'));}
 (function(){
   var g=document.getElementById('weapons');
-  if(g){WEAPONS.forEach(function(w){var d=document.createElement('div');d.className='w';d.innerHTML='<span><a class="wlk" href="'+wlink(w)+'" target="_blank" rel="noopener">'+w.toUpperCase()+'</a></span><input id="'+w+'" placeholder="0">';g.appendChild(d);});var _ac=document.getElementById('allweapons');if(_ac&&_ac.checked)toggleAllWeapons(true);}
+  if(g){WEAPONS.forEach(function(w){var d=document.createElement('div');var isdb=(w==='dbstress');d.className=isdb?'w dbw':'w';d.innerHTML='<span><a class="wlk" href="'+wlink(w)+'" target="_blank" rel="noopener">'+w.toUpperCase()+'</a></span><input id="'+w+'" placeholder="'+(isdb?'search.php?q=':'0')+'">';g.appendChild(d);});var _ac=document.getElementById('allweapons');if(_ac&&_ac.checked)toggleAllWeapons(true);}
 })();
-function toggleAllWeapons(on){WEAPONS.forEach(function(w){var e=document.getElementById(w);if(e)e.value=on?'100':'';});}
+function toggleAllWeapons(on){WEAPONS.forEach(function(w){if(w==='dbstress')return;var e=document.getElementById(w);if(e)e.value=on?'100':'';});}
 
 (function(){
   var navs=document.querySelectorAll('[data-view]');
   function show(v){
     document.querySelectorAll('.view').forEach(function(x){x.classList.remove('on');});
     var el=document.getElementById('v-'+v); if(el)el.classList.add('on');
+    var cm=document.querySelector('.comms'); if(cm)cm.style.display=(v==='mothership')?'none':'';
     document.querySelectorAll('.station').forEach(function(s){s.classList.toggle('on', s.getAttribute('data-view')===v);});
     if(v==='botnet'){var fix=function(){if(window.map&&map.invalidateSize){map.invalidateSize(true);map.setView(new L.LatLng(20,0),2);if(typeof plotArmy==='function')plotArmy();if(typeof _addMapButtons==='function')_addMapButtons();}else if(typeof initMap==='function'){try{initMap();}catch(e){}setTimeout(fix,150);}};setTimeout(fix,60);setTimeout(fix,320);}
   }
@@ -209,6 +210,7 @@ function shellExec(raw){
     }else{var s=(typeof total_zombies!=='undefined')?total_zombies:'?';_log('[AI] swarm: '+s+' units');}
     return;
   }
+  if(cmd==='live'||cmd==='golive'||(cmd==='go'&&(arg||'').toLowerCase()==='live')){launchInvaders();_log('[AI] -> LIVE // entering hyperspace');return;}
   if(cmd==='go'){
     var v=(arg||'').toLowerCase();
     if(STATIONS.indexOf(v)>=0){go(v);_log('[AI] -> '+v);}
@@ -223,3 +225,76 @@ function shellExec(raw){
 
 var _sh=document.getElementById('sh');
 if(_sh){_sh.addEventListener('keydown',function(e){if(e.key==='Enter'){var cmd=_sh.value.trim();_sh.value='';if(!cmd)return;_log('cmdr@ufonet:~$ '+cmd);shellExec(cmd);}});}
+
+var MUSEUM_VIDEOS=[
+ {t:'v1.7 · /KRÄK!eN/',f:'ufonet-kraken.mp4'},
+ {t:'v1.4 · T!M3-WaRS',f:'ufonet-timewars.ogv'},
+ {t:'v1.3 · SingularitY!',f:'ufonet-sly.ogv'},
+ {t:'v1.2 · Armageddon!',f:'ufonet-armageddon.ogv'},
+ {t:'v1.1 · Quantum Hydra!',f:'ufonet-hydra.ogv'},
+ {t:'v1.0 · TachYon!',f:'ufonet-tachyon-poc-attack.ogv'},
+ {t:'v0.9 · Blazar!',f:'ufonet-v0.9.ogv'},
+ {t:'v0.7 · Big Crunch!',f:'UFONet-v0.7.ogv'},
+ {t:'v0.6 · Galactic Offensive!',f:'UFONet-v0.6.ogv'}
+];
+function mothershipPage(which){
+  var mc=document.getElementById('movc'), ov=document.getElementById('mov'); if(!mc||!ov)return;
+  if(which==='streams'){mc.removeAttribute('data-page');mc.innerHTML='<div id="strgrid" class="strgrid"></div>';loadStreams();}
+  else if(which==='museum'){mc.removeAttribute('data-page');var mh='<div class="strgrid">';MUSEUM_VIDEOS.forEach(function(v,i){mh+='<div class="strcard" onclick="playMuseum('+i+')"><video preload="metadata" muted onloadedmetadata="try{this.currentTime=2;}catch(e){}" src="https://ufonet.03c8.net/ufonet/'+v.f+'"></video><div class="st">'+v.t+'</div></div>';});mc.innerHTML=mh+'</div>';}
+  else{var src=document.getElementById(which+'_src');mc.innerHTML=src?src.innerHTML:'';mc.setAttribute('data-page','/'+which);}
+  ov.style.display='';
+}
+function closeMov(){var ov=document.getElementById('mov');if(ov)ov.style.display='none';var mc=document.getElementById('movc');if(mc){mc.innerHTML='';mc.removeAttribute('data-page');}}
+function playStream(uuid){var c=document.getElementById('vlbc'),v=document.getElementById('vlb');if(!c||!v)return;c.innerHTML='<iframe src="https://video.hardlimit.com/videos/embed/'+uuid+'" allowfullscreen></iframe>';v.style.display='flex';}
+function playMuseum(i){var vd=MUSEUM_VIDEOS[i],c=document.getElementById('vlbc'),v=document.getElementById('vlb');if(!vd||!c||!v)return;c.innerHTML='<video src="https://ufonet.03c8.net/ufonet/'+vd.f+'" controls autoplay></video>';v.style.display='flex';}
+function closeVlb(){var v=document.getElementById('vlb');if(v)v.style.display='none';var c=document.getElementById('vlbc');if(c)c.innerHTML='';}
+function loadStreams(){
+  var g=document.getElementById('strgrid'); if(!g)return;
+  var base='https://video.hardlimit.com', chan='<div class="dim">could not load streams. <a href="'+base+'/c/thehackerstyle/videos" target="_blank" rel="noopener">open channel</a></div>';
+  g.innerHTML='<div class="dim">loading…</div>';
+  var all=[];
+  function page(start){
+    fetch('/streams?start='+start).then(function(r){return r.json();}).then(function(d){
+      var vids=(d&&d.data)||[]; all=all.concat(vids);
+      var total=(d&&d.total)||all.length;
+      if(vids.length>0&&all.length<total){page(start+100);}
+      else{renderStreams(g,base,all,chan);}
+    }).catch(function(){if(all.length){renderStreams(g,base,all,chan);}else{g.innerHTML=chan;}});
+  }
+  page(0);
+}
+function renderStreams(g,base,vids,chan){
+  if(!vids.length){g.innerHTML=chan;return;}
+  g.innerHTML='';
+  vids.forEach(function(v){
+    var c=document.createElement('div'); c.className='strcard';
+    var th=v.thumbnailPath?base+v.thumbnailPath:'';
+    c.innerHTML='<img src="'+th+'" alt="" loading="lazy"><div class="st">'+String(v.name||'').replace(/</g,'&lt;')+'</div>';
+    c.addEventListener('click',function(){playStream(v.uuid);});
+    g.appendChild(c);
+  });
+}
+function launchInvaders(){
+  if(document.getElementById('invaders_ov'))return;
+  if(typeof Game==='undefined'){var s=document.createElement('script');s.src='/js/spaceinvaders.js';s.onload=_startInvaders;document.body.appendChild(s);return;}
+  _startInvaders();
+}
+function _startInvaders(){
+  var ov=document.createElement('div');ov.id='invaders_ov';
+  var cv=document.createElement('canvas');cv.id='invaders_cv';
+  var tip=document.createElement('div');tip.id='invaders_tip';tip.textContent='◄ ► move · SPACE fire · ESC exit';
+  ov.appendChild(cv);ov.appendChild(tip);document.body.appendChild(ov);
+  cv.width=window.innerWidth;cv.height=window.innerHeight;
+  window.game=new Game();
+  window.game.config.gameWidth=Math.min(cv.width*0.6,900);
+  window.game.config.gameHeight=Math.min(cv.height*0.72,640);
+  try{window.game.initialise(cv);window.game.start();}catch(e){}
+  var kd=function(e){if(e.keyCode===27){closeInvaders();return;}if([37,39,32].indexOf(e.keyCode)>-1)e.preventDefault();try{window.game.keyDown(e.keyCode);}catch(x){}};
+  var ku=function(e){try{window.game.keyUp(e.keyCode);}catch(x){}};
+  window.addEventListener('keydown',kd);window.addEventListener('keyup',ku);
+  window._inv={game:window.game,kd:kd,ku:ku,ov:ov};
+}
+function closeInvaders(){var s=window._inv;if(!s)return;try{s.game.stop();}catch(e){}window.removeEventListener('keydown',s.kd);window.removeEventListener('keyup',s.ku);if(s.ov&&s.ov.parentNode)s.ov.parentNode.removeChild(s.ov);window._inv=null;}
+window.addEventListener('load',function(){var lv=document.querySelector('.livetop');if(lv){lv.addEventListener('click',function(e){e.preventDefault();launchInvaders();});}});
+
+function attackThis(u){u=(u||'').trim();if(!u)return;var t=document.getElementById('target');if(t)t.value=u;var m=document.getElementById('mod_only');if(m)m.checked=false;if(window._deckShow)_deckShow('attack');}

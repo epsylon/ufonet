@@ -17,7 +17,7 @@ var UfoControlClass = L.Control.extend({
     onAdd: function (map) {
         var container = L.DomUtil.create('div', 'ufo_msg_div leaflet-control-layers leaflet-control-layers-expanded')
 	L.DomEvent.on(container,'mousedown',L.DomEvent.stopPropagation)
-	    .on(container,'doubleclick',L.DomEvent.stopPropagation)
+	    .on(container,'dblclick',L.DomEvent.stopPropagation)
 	    .on(container,'click',L.DomEvent.stopPropagation)
 	return container;
     }
@@ -50,7 +50,7 @@ var UfoStatClass = L.Control.extend({
     onAdd: function (map) {
         var container = L.DomUtil.create('div', 'ufo_stat_div leaflet-control-layers leaflet-control-layers-expanded')
 	L.DomEvent.on(container,'mousedown',L.DomEvent.stopPropagation)
-	    .on(container,'doubleclick',L.DomEvent.stopPropagation)
+	    .on(container,'dblclick',L.DomEvent.stopPropagation)
 	    .on(container,'click',L.DomEvent.stopPropagation)
         return container;
     }
@@ -60,20 +60,20 @@ var UfoStatClass = L.Control.extend({
 function Cluster(){
     this._clusters=new Array()
     this.add=function(zombie,marker){
-	cc=zombie.country_code
-	cg=false
+	var cc=zombie.country_code
+	var cg=false
 	if(cc){
 	    cg=this.find(cc)
 	    if(cg==false){
 		cg=new L.MarkerClusterGroup()
 		this._clusters.push({"cc":cc,"z":zombie,"cg":cg})
 	    }
-	    cg.addLayer(marker)
+	    if(!cg.hasLayer(marker)){cg.addLayer(marker)}
 	    map.addLayer(cg)
 	}
     }
     this.find=function(cc){
-	for(c in this._clusters){
+	for(var c in this._clusters){
 	    if(this._clusters[c].cc==cc){
 		return this._clusters[c].cg
 	    }
@@ -238,7 +238,7 @@ function zombieEntry(name,data){
 	this.index =0
 	    this.state='awakening'
 	    this.stop_anim=true
-	    for (i in this.drawnLayers){
+	    for (var i in this.drawnLayers){
 		if(map.hasLayer(this.drawnLayers[i]))
 		    map.removeLayer(this.drawnLayers[i])
 	    }
@@ -250,7 +250,7 @@ function zombieEntry(name,data){
 function  Herd(){
     this.zombieEntries = new Array
     this.find=function (name){
-	for (z in this.zombieEntries){
+	for (var z = 0; z < this.zombieEntries.length; z++){
 	    if (this.zombieEntries[z].name === name){
 		return this.zombieEntries[z]
 	    }
@@ -258,7 +258,7 @@ function  Herd(){
 	return false;
     }
     this.load=function(name){
-	e=this.find(name)
+	var e=this.find(name)
 	if(e){
 	    e.show()
 	    return
@@ -266,22 +266,22 @@ function  Herd(){
 	return false
     }
     this.hideAll = function(){
-	for (ufoe in this.zombieEntries)
+	for (var ufoe = 0; ufoe < this.zombieEntries.length; ufoe++)
 	    this.zombieEntries[ufoe].hide()
-	this.render()
+	if(this.render)this.render()
     }
     this.hide = function(name){
 	var ufoe=this.find(name)
 	if(!ufoe) return
 	ufoe.hide()
-	this.render()
+	if(this.render)this.render()
     }
     this.remove = function(name){
-	for (z in this.zombieEntries){
+	for (var z = 0; z < this.zombieEntries.length; z++){
 	    if(this.zombieEntries[z].name === name){
 		this.zombieEntries[z].hide()
 		this.zombieEntries.splice(z,1)
-		this.render()
+		if(this.render)this.render()
 		return
 	    }
 	}
@@ -296,10 +296,10 @@ function  Herd(){
 	return ufoe
     }
     this.stop=function() {
-	for(i=0;i<this.zombieEntries.length;i++) {
-	    this.zombieEntries[i].stop();
+	for(var i=0;i<this.zombieEntries.length;i++) {
+	    if(this.zombieEntries[i].stop){this.zombieEntries[i].stop();}
 	}  
-	this.render()
+	if(this.render)this.render()
     }
     this.count=function(){
 	return this.zombieEntries.length
@@ -322,7 +322,7 @@ function show_error(){
 }
 
 function zombie_detail(data=''){
-    t=''
+    var t=''
     if (data!=''){
 	t+="<h2>Zombie: <i>"+data.name+"</i> <a href='#' onclick='zombie_detail()'>X</a></h2>"
 	t+=data.hits+" hits / "+data.retries+" retries / "+data.fails+" fails <br/>"
@@ -337,7 +337,7 @@ function ufowatch(){
     // if attack mode we have a doll, and do a check if herd is done and bail if so
     // if herd is not done, get stats
     if(doll && !hdone){
-	d = new Date()
+	var d = new Date()
 	$("#ufostat").load("/js/ajax.js?stats="+d.getTime()).show()
     }
     // load doll geoip data
@@ -347,15 +347,15 @@ function ufowatch(){
     if (zdone) 
 	return
     // we are not finished loading zombie geoip data, let's start...
-    d=new Date
+    var d=new Date
     var lw=d.getTime()
-    error=''
+    var error=''
     // basic check to prevent overload - relies on AJAX_DELAY variable
     if(last_watch < lw - AJAX_DELAY){
 	last_watch=lw
 	// loading next zombie
 	$(".ufo_error_div").load('/js/ajax.js?zombie='+btoa(unescape(encodeURIComponent(last_zombie))))
-	label=Zombies.count()+"/"+total_zombies
+	var label=Zombies.count()+"/"+total_zombies
 	if (Zombies.count()== total_zombies)
 	    label = total_zombies
 	else
@@ -363,8 +363,8 @@ function ufowatch(){
 		label=total_zombies
 		if(dead_zombies.length>0){
 		    label=total_zombies -dead_zombies.length
-		    $('.ufo_error_div').html('<div id="ufo_error_div">To be discarded : <br/><ul>'
-					     +dead_zombies.join("<li> -")+'</ul></div>')
+		    $('.ufo_error_div').html('<div id="ufo_error_div">To be discarded : <br/><ul><li>'
+					     +dead_zombies.join("</li><li>")+'</li></ul></div>')
 		    error = "<a href='#' onclick='show_error()'> + "+dead_zombies.length+" not listed...</a>"
 		}
 	    }

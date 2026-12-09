@@ -22,6 +22,9 @@ and on the Layer3 (Network) abusing the protocol.
 
   ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-schema.png "UFONet Schema")
 
+   - DBSTRESS: 
+     https://en.wikipedia.org/wiki/Stress_testing_(software)
+
    - LOIC: 
      https://en.wikipedia.org/wiki/Low_Orbit_Ion_Cannon
 
@@ -77,10 +80,19 @@ and on the Layer3 (Network) abusing the protocol.
      https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol#GetBulk
 
    - RUDY: 
-     https://en.wikipedia.org/wiki/Slowloris_(computer_security)#RUD.Y
+     https://en.wikipedia.org/wiki/R-U-Dead-Yet
 
    - PIPELINE: 
      https://en.wikipedia.org/wiki/HTTP_pipelining
+
+   - TELNETIAC: 
+     https://en.wikipedia.org/wiki/Telnet
+
+   - ULTRAUDP: 
+     https://en.wikipedia.org/wiki/UDP_flood_attack
+
+   - DUKENUKE: 
+     https://en.wikipedia.org/wiki/Sockstress
 
    - NUKE: 
      https://en.wikipedia.org/wiki/Sockstress
@@ -162,7 +174,7 @@ and on the Layer3 (Network) abusing the protocol.
        venv/bin/python3 -m pip install --upgrade pip
        venv/bin/python3 -m pip install maxminddb requests urllib3 whois scapy pycryptodomex dnspython certifi pycurl
 
-  If any lib is missing at runtime, UFONet 2.1 will try to auto-install it using pip.
+  If any lib is missing at runtime, UFONet will try to auto-install it using pip.
 
   To run the test suite at any time:
 
@@ -179,13 +191,15 @@ in the [LICENSE](./docs/LICENSE) file.
 
 ####  Screenshots (current version!):
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-1.png "UFONet CLI banner - botnet, dorks, tools")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-1.png "UFONet CLI - WARROOM1")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-2.png "UFONet CLI banner - 40 weapons & X-Energy")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-2.png "UFONet CLI - WARROOM2")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-3.png "UFONet War Room - EXPLORE (inspect / xray / harvest)")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-mothership.png "UFONet Academy - MOTHERSHIP")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-4.png "UFONet War Room - BOTNET tactical map")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-explore.png "UFONet Academy - EXPLORE")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-warroom-5.png "UFONet War Room - ATTACK arsenal")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-botnet.png "UFONet Academy - BOTNET")
+
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-attack.png "UFONet Academy - ATTACK")
 

@@ -9,7 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import socket, threading, logging, datetime, sys, os, re, time
+import socket, threading, logging, datetime, sys, os, re, time, html, json
 from . import zombie
 
 # zombie tracking class
@@ -40,10 +40,10 @@ class Herd(object):
     # clean temporary statistic files
     def cleanup(self):
         try:
-            if os.path.exists("/tmp/ufonet.html"):
-                os.remove("/tmp/ufonet.html")
-            if os.path.exists("/tmp/ufonet.html.tmp"):
-                os.remove("/tmp/ufonet.html.tmp")
+            if os.path.exists("core/json/ufonet.html"):
+                os.remove("core/json/ufonet.html")
+            if os.path.exists("core/json/ufonet.html.tmp"):
+                os.remove("core/json/ufonet.html.tmp")
         except Exception:
             pass
 
@@ -112,7 +112,7 @@ class Herd(object):
     def dump_html(self,final=False):
         buf=""
         out=self.get_stat()
-        if os.path.exists("/tmp/ufonet.html.tmp"):
+        if os.path.exists("core/json/ufonet.html.tmp"):
             try:
                 self.cleanup()
             except Exception:
@@ -128,14 +128,14 @@ class Herd(object):
         for l in out["data"] :
             hits='<font color="green">'+str(out['data'][l]['hits'])+'</font>'
             fails=str(out['data'][l]['fails'])
-            buf += "<button href='#' title='"+l+"' onclick=\"zombie_detail("+str(out['data'][l])+")\">"+fails+"/"+hits+"</button>"+os.linesep
+            buf += "<button href='#' title='"+html.escape(str(l))+"' onclick=\"zombie_detail("+html.escape(json.dumps(out['data'][l], default=str))+")\">"+fails+"/"+hits+"</button>"+os.linesep
         buf += "</div>"
         if out['max_hits'] > 0:
             buf += "<hr/>"+os.linesep
-            buf += "<div>Zombie 0day: "+str( out['max_hitz'])+ " with "+str( out['max_hits'])+ " hits</div>"+os.linesep
+            buf += "<div>Zombie 0day: "+html.escape(str(out['max_hitz']))+ " with "+str( out['max_hits'])+ " hits</div>"+os.linesep
         if out['max_fails'] > 0:
             buf += "<hr/>"+os.linesep
-            buf += "<div>Worst zombie: "+str(out['max_failz'])+ " with "+str(out['max_fails'])+" fails</div>"+os.linesep
+            buf += "<div>Worst zombie: "+html.escape(str(out['max_failz']))+ " with "+str(out['max_fails'])+" fails</div>"+os.linesep
         buf += "<hr/>"+os.linesep
         try:
             buf += "<div>Total time:" +str(out['total_time'])+ " | Avg time:"+str(out['avg_time'])+"</div>"+os.linesep
@@ -148,13 +148,14 @@ class Herd(object):
         buf += "<div>Droids: " + str(self.ufonet.total_droids) + " | Hits: " + str(self.ufonet.droids_hit) + " | Fails: " + str(self.ufonet.droids_fail)+"</div>" + os.linesep
         buf += "<div>X-RPCs: " + str(self.ufonet.total_rpcs) + " | Hits: " + str(self.ufonet.rpcs_hit) + " | Fails: " + str(self.ufonet.rpcs_fail)+"</div>" + os.linesep
         buf += "<div>UCAVs: " + str(self.ufonet.total_ucavs) + " | Hits: " + str(self.ufonet.ucavs_hit) + " | Fails: " + str(self.ufonet.ucavs_fail)+"</div>" + os.linesep
-        f = open("/tmp/ufonet.html.tmp", "w") 
+        os.makedirs("core/json", exist_ok=True)
+        f = open("core/json/ufonet.html.tmp", "w") 
         f.write(buf)
         if(final):
             f.write("<script>hdone=true</script>")
         f.close()
         try:
-            os.rename("/tmp/ufonet.html.tmp","/tmp/ufonet.html")
+            os.rename("core/json/ufonet.html.tmp","core/json/ufonet.html")
         except Exception:
             pass
 

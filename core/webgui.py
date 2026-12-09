@@ -31,7 +31,7 @@ check_ip_service1 = 'https://api.ipify.org'
 check_ip_service2 = 'https://icanhazip.com'
 check_ip_service3 = 'https://ifconfig.me/ip'
 
-torrent_seed = "https://ufonet.03c8.net/ufonet/ufonet-v2.0.tar.gz.torrent" # current torrent seed [OK! 20/05/2026]
+torrent_seed = "https://ufonet.03c8.net/ufonet/ufonet-v2.2.tar.gz.torrent" # current torrent seed [OK! 04/12/2026]
 
 links_msg_sep = "#L#" # links stream separator
 streams_msg_sep = "#S#" # streams stream separator
@@ -42,15 +42,29 @@ host = "0.0.0.0"
 port = 9999
 
 class ClientThread(threading.Thread):
-    def __init__(self, ip, port, socket):
+    def __init__(self, ip, port, socket, srv_host=None):
         threading.Thread.__init__(self)
         self.ip = ip
         self.port = port
         self.socket = socket
+        self.srv_host = srv_host
         self.pages = Pages()
 
     def run(self):
-        req = self.socket.recv(2048)
+        try:
+            self.socket.settimeout(15)
+            req = self.socket.recv(2048)
+        except Exception:
+            self.socket.close()
+            return
+        if not self._origin_ok(req):
+            try:
+                self.socket.send(b"HTTP/1.0 403 Forbidden\r\nContent-Type: text/plain\r\n\r\nForbidden")
+            except Exception:
+                pass
+            self.socket.close()
+            return
+        os.makedirs("core/json", exist_ok=True)
         res = self.pages.get(req)
         if res is None:
             self.socket.close()
@@ -68,12 +82,47 @@ class ClientThread(threading.Thread):
         if "run" in res and len(res["run"]):
             subprocess.Popen(res["run"], shell=True)
 
+    def _origin_ok(self, req):
+        try:
+            text = req.decode('utf-8', 'replace')
+        except Exception:
+            return False
+        headers = {}
+        for ln in text.split("\n")[1:]:
+            ln = ln.rstrip("\r")
+            if ln == "":
+                break
+            if ":" in ln:
+                k, v = ln.split(":", 1)
+                headers[k.strip().lower()] = v.strip()
+        sfs = headers.get("sec-fetch-site", "")
+        if sfs and sfs not in ("same-origin", "none"):
+            return False
+        loopback = (not self.srv_host) or str(self.srv_host) in ("127.0.0.1", "localhost")
+        if loopback:
+            allowed = ("127.0.0.1:"+str(port), "localhost:"+str(port))
+            host_h = headers.get("host", "")
+            if host_h and host_h not in allowed:
+                return False
+            origin = headers.get("origin", "")
+            if origin and origin.split("://", 1)[-1] not in allowed:
+                return False
+        return True
+
 class Pages():
     def file_len(self, fn):
         with open(fn) as f:
             for i, l in enumerate(f):
                 pass
         return i + 1
+
+    def _embed_page(self, path):
+        try:
+            raw = open(path, encoding="utf-8").read()
+        except Exception:
+            return ""
+        m = re.search(r"<body[^>]*>(.*)</body>", raw, re.S | re.I)
+        return m.group(1) if m else raw
 
     def _demo_drone_js(self):
         import json as _json, io as _io, contextlib as _cl
@@ -112,7 +161,7 @@ class Pages():
         return js
 
     def _stats_panel(self):
-        weps = [("LOIC","aloic"),("LORIS","aloris"),("UFOSYN","aufosyn"),("SPRAY","aspray"),("SMURF","asmurf"),("XMAS","axmas"),("NUKE","anuke"),("TACHYON","atachyon"),("MONLIST","amonlist"),("FRAGGLE","afraggle"),("SNIPER","asniper"),("UFOACK","aufoack"),("UFORST","auforst"),("DROPER","adroper"),("OVERLAP","aoverlap"),("PINGER","apinger"),("UFOUDP","aufoudp"),("MEMCACHED","amemcached"),("CHARGEN","achargen"),("CLDAP","acldap"),("SSDP","assdp"),("QOTD","aqotd"),("TFTP","atftp"),("WSDISCO","awsdisco"),("COAP","acoap"),("MSSQL","amssql"),("ARMS","aarms"),("PLEX","aplex"),("NETBIOS","anetbios"),("RIPV1","aripv1"),("MIDDLEBOX","amiddlebox"),("RAPIDRESET","arapidreset"),("SLOWREAD","aslowread"),("GOLDENEYE","agoldeneye"),("FINFLOOD","afinflood"),("SACKPANIC","asackpanic"),("GETBULK","agetbulk"),("RUDY","arudy"),("PIPELINE","apipeline")]
+        weps = [("LOIC","aloic"),("LORIS","aloris"),("UFOSYN","aufosyn"),("SPRAY","aspray"),("SMURF","asmurf"),("XMAS","axmas"),("NUKE","anuke"),("TACHYON","atachyon"),("MONLIST","amonlist"),("FRAGGLE","afraggle"),("SNIPER","asniper"),("UFOACK","aufoack"),("UFORST","auforst"),("DROPER","adroper"),("OVERLAP","aoverlap"),("PINGER","apinger"),("UFOUDP","aufoudp"),("MEMCACHED","amemcached"),("CHARGEN","achargen"),("CLDAP","acldap"),("SSDP","assdp"),("QOTD","aqotd"),("TFTP","atftp"),("WSDISCO","awsdisco"),("COAP","acoap"),("MSSQL","amssql"),("ARMS","aarms"),("PLEX","aplex"),("NETBIOS","anetbios"),("RIPV1","aripv1"),("MIDDLEBOX","amiddlebox"),("RAPIDRESET","arapidreset"),("SLOWREAD","aslowread"),("GOLDENEYE","agoldeneye"),("FINFLOOD","afinflood"),("SACKPANIC","asackpanic"),("GETBULK","agetbulk"),("RUDY","arudy"),("PIPELINE","apipeline"),("TELNETIAC","atelnetiac"),("ULTRAUDP","aultraudp"),("DUKENUKE","adukenuke")]
         tea = 0
         for _, a in weps:
             try:
@@ -146,7 +195,7 @@ class Pages():
         except Exception:
             _mottos = []
         mottos_js = json.dumps(_mottos)
-        return render("templates/deck.html", SWARM=swarm, RANK=self.ranking, LOGO=self.ufonet_logo_img, ALIEN=self.alien7_img, A_EXPLORE=self.alien3_img, A_ATTACK=self.alien8_img, A_HELP=self.aliens_img, MOTTOS_JS=mottos_js, DEMO_JS=self._demo_drone_js(), STATS_PANEL=self._stats_panel(), CACHE_BUST=str(int(time.time())))
+        return render("templates/deck.html", SWARM=swarm, RANK=self.ranking, LOGO=self.ufonet_logo_img, ALIEN=self.alien_botnet_img, A_EXPLORE=self.alien_explore_img, A_ATTACK=self.alien_attack_img, MOTTOS_JS=mottos_js, DEMO_JS=self._demo_drone_js(), STATS_PANEL=self._stats_panel(), SHIP_MUSEUM=self.ship_museum, SHIP_FAQ=self.ship_faq, SHIP_SUPPORT=self.ship_support, SHIP_CODE=self.ship_code, SHIP_STREAMS=self.ship_streams, SHIP_ARCHITECT=self.ship_architect, FAQ_HTML=self.faq_html, AUTHOR_HTML=self.author_html, CACHE_BUST=str(int(time.time())))
 
     def __init__(self):
         self.agents_file = 'core/txt/user-agents.txt' # set source path to retrieve user-agents
@@ -181,6 +230,7 @@ class Pages():
                 return
             else: # generate default requests configuration file
                 print('[Info] [AI] Cannot found: "core/json/webcfg.json" -> [Generating!]')
+                os.makedirs("core/json", exist_ok=True)
                 with open(self.mothership_webcfg_file, "w") as f:
                     json.dump({"rproxy": "NONE", "ruseragent": "RANDOM", "rreferer": "RANDOM", "rhost": "NONE", "rxforw": "on", "rxclient": "on", "rtimeout": "10", "rretries": "1", "rdelay": "0", "threads": "5", "rssl": "off"}, f, indent=4)
         # set values of requests configuration from json file to html form
@@ -226,20 +276,22 @@ class Pages():
             self.rssl_check = ''
         self.mothershipname = "core/txt/shipname.txt"
         self.ufonet_logo_img = open("core/images/ufonet-logo.txt").read()
-        self.aliens_img = open("core/images/aliens.txt").read()
-        self.alien1_img = open("core/images/aliens/alien1.txt").read()
-        self.alien2_img = open("core/images/aliens/alien2.txt").read()
-        self.alien3_img = open("core/images/aliens/alien3.txt").read()
-        self.alien4_img = open("core/images/aliens/alien4.txt").read()
-        self.alien5_img = open("core/images/aliens/alien5.txt").read()
-        self.alien6_img = open("core/images/aliens/alien6.txt").read()
-        self.alien7_img = open("core/images/aliens/alien7.txt").read()
-        self.alien8_img = open("core/images/aliens/alien8.txt").read()
-        self.alien9_img = open("core/images/aliens/alien9.txt").read()
-        self.alien10_img = open("core/images/aliens/alien10.txt").read()
-        self.alien11_img = open("core/images/aliens/alien11.txt").read()
-        self.alien12_img = open("core/images/aliens/alien12.txt").read()
-        self.alien13_img = open("core/images/aliens/alien13.txt").read()
+        self.alien_explore_img = open("core/images/aliens/explore.txt").read()
+        self.alien_botnet_img = open("core/images/aliens/botnet.txt").read()
+        self.alien_attack_img = open("core/images/aliens/attack.txt").read()
+        self.ship_museum = open("core/images/naves/museum.txt").read()
+        self.ship_faq = open("core/images/naves/faq.txt").read()
+        self.ship_support = open("core/images/naves/support.txt").read()
+        self.ship_code = open("core/images/naves/code.txt").read()
+        self.ship_streams = open("core/images/naves/streams.txt").read()
+        self.ship_architect = open("core/images/naves/architect.txt").read()
+        self.faq_html = self._embed_page("docs/FAQ.html")
+        try:
+            author_raw = open("docs/AUTHOR", encoding="utf-8").read()
+            author_raw = "\n".join(ln for ln in author_raw.split("\n") if ln.strip() and ln.strip() not in ("- PROJECTS:", "- DONATIONS:"))
+            self.author_html = "<pre>" + author_raw + "</pre>"
+        except Exception:
+            self.author_html = ""
         self.ranking_grid_total = 0
         self.ranking_grid_rookie = 0
         self.ranking_grid_mercenary = 0
@@ -273,7 +325,7 @@ class Pages():
                 time.sleep(0.03)
         if not isinstance(data, dict):
             data = {}
-        for _k in ("flying", "scanner", "transferred", "max_chargo", "missions", "completed", "crashed", "loic", "loris", "ufosyn", "spray", "smurf", "fraggle", "xmas", "nuke", "ufoack", "uforst", "droper", "overlap", "pinger", "ufoudp", "tachyon", "monlist", "sniper", "threads", "rhost", "rproxy", "rreferer", "ruseragent", "rtimeout", "rretries", "rdelay", "rssl", "rxforw", "rxclient"):
+        for _k in ("flying", "scanner", "transferred", "max_chargo", "missions", "completed", "crashed", "loic", "loris", "ufosyn", "spray", "smurf", "fraggle", "xmas", "nuke", "ufoack", "uforst", "droper", "overlap", "pinger", "ufoudp", "telnetiac", "ultraudp", "dukenuke", "tachyon", "monlist", "sniper", "threads", "rhost", "rproxy", "rreferer", "ruseragent", "rtimeout", "rretries", "rdelay", "rssl", "rxforw", "rxclient"):
             data.setdefault(_k, "0")
         self.abductor = Abductor(self) # call abductor for data size conversor
         self.aflying = data["flying"]
@@ -299,6 +351,9 @@ class Pages():
         self.aoverlap = data["overlap"]
         self.apinger = data["pinger"]
         self.aufoudp = data["ufoudp"]
+        self.atelnetiac = data["telnetiac"]
+        self.aultraudp = data["ultraudp"]
+        self.adukenuke = data["dukenuke"]
         self.amemcached = data.get("memcached", 0)
         self.achargen = data.get("chargen", 0)
         self.acldap = data.get("cldap", 0)
@@ -712,14 +767,16 @@ function runCommandX(cmd,params) {
 
                 pGet = self.buildGetParams(request)
         if page.startswith("/js/") or page.startswith("/gui/") or page.startswith("/images/") or page.startswith("/maps/") or page.startswith("/markers/"):
-            if os.path.exists("core/"+page[1:]):
+            static_dir = os.path.realpath("core/"+page[1:].split("/", 1)[0])
+            static_file = os.path.realpath("core/"+page[1:])
+            if (static_file == static_dir or static_file.startswith(static_dir+os.sep)) and os.path.isfile(static_file):
                  try:
-                     f=open("core/"+page[1:],'r',encoding="utf-8")
+                     f=open(static_file,'r',encoding="utf-8")
                      data = f.read()
                      self.pages[page]=data
                  except Exception:
 
-                     f=open("core/"+page[1:],'rb') # ajax map related
+                     f=open(static_file,'rb') # ajax map related
                      data = f.read()
                      self.pages[page]=data
             elif page == "/js/ajax.js":
@@ -754,7 +811,8 @@ function runCommandX(cmd,params) {
             _http_only = {"loic", "loris", "slowread", "goldeneye", "rapidreset", "finflood",
                           "ufosyn", "xmas", "nuke", "ufoack", "uforst", "droper", "overlap",
                           "pinger", "ufoudp", "spray", "smurf", "fraggle", "dbstress",
-                          "sackpanic", "rudy", "pipeline"}
+                          "sackpanic", "rudy", "pipeline",
+                          "telnetiac", "ultraudp", "dukenuke"}
             if _mode != "on":
                 _real = _count_real(self.zombies_file)
                 self.pages["/cmd_army_check"] = "ok" if _real > 0 else "err=No real entries in botnet/zombies.txt. Populate via harvest: ./ufonet --harvest 'site.com'"
@@ -790,7 +848,7 @@ function runCommandX(cmd,params) {
             self.pages[page] = self.html_army_map()
         if page == "/cmd_attack":
             self.pages["/cmd_attack"] = "<pre>Waiting for attacking results...</pre>"
-            open('/tmp/out', 'w').close()
+            open('core/json/out', 'w').close()
             cmd = ""
             flag_ufosyn = None
             flag_spray = None
@@ -816,12 +874,12 @@ function runCommandX(cmd,params) {
             else:
                 nonroot_cmd = "("+python_version+" -i ufonet -a "+shlex.quote(target)+" -b "+shlex.quote(pGet["path"])+" -r "+shlex.quote(pGet["rounds"])+" "
                 root_cmd = "(sudo "+python_version+" -i ufonet -a "+shlex.quote(target)+" -b "+shlex.quote(pGet["path"])+" -r "+shlex.quote(pGet["rounds"])+" "
-            end_cmd = ""+cmd_options + "|tee /tmp/out) &"
-            for _wk in ("dbstress","loic","loris","ufosyn","spray","smurf","xmas","nuke","tachyon","monlist","fraggle","sniper","ufoack","uforst","droper","overlap","pinger","ufoudp","memcached","chargen","cldap","ssdp","qotd","tftp","wsdisco","coap","mssql","arms","plex","netbios","ripv1","middlebox","rapidreset","slowread","finflood","sackpanic","getbulk","goldeneye","rudy","pipeline"):
+            end_cmd = ""+cmd_options + "|tee core/json/out) &"
+            for _wk in ("loic","loris","ufosyn","spray","smurf","xmas","nuke","tachyon","monlist","fraggle","sniper","ufoack","uforst","droper","overlap","pinger","ufoudp","memcached","chargen","cldap","ssdp","qotd","tftp","wsdisco","coap","mssql","arms","plex","netbios","ripv1","middlebox","rapidreset","slowread","finflood","sackpanic","getbulk","goldeneye","rudy","pipeline","telnetiac","ultraudp","dukenuke"):
                 if _wk in pGet:
                     pGet[_wk] = re.sub(r"\D", "", str(pGet[_wk]))
             if pGet["dbstress"]:
-                cmd += "--db '" +str(pGet["dbstress"])+ "' "
+                cmd += "--db " +shlex.quote(str(pGet["dbstress"]))+ " "
             if pGet["loic"]:
                 cmd += "--loic '" +str(pGet["loic"])+ "' "
             if pGet["loris"]:
@@ -882,63 +940,76 @@ function runCommandX(cmd,params) {
                 cmd += "--rudy '"+str(pGet["rudy"])+"' "
             if pGet.get("pipeline"):
                 cmd += "--pipeline '"+str(pGet["pipeline"])+"' "
+            for _nm in ("telnetiac","ultraudp","dukenuke"):
+                if pGet.get(_nm):
+                    cmd += "--"+_nm+" '"+str(pGet[_nm])+"' "
             need_root = any([flag_ufosyn, flag_spray, flag_smurf, flag_xmas, flag_nuke, flag_tachyon, flag_monlist, flag_fraggle, flag_sniper, flag_ufoack, flag_uforst, flag_droper, flag_overlap, flag_pinger, flag_ufoudp, flag_newmod])
             if need_root:
                 self.pages["/cmd_attack"] = "<pre>Waiting for attacking results...\n[root required] type the sudo password in the terminal</pre>"
             cmd = (root_cmd if need_root else nonroot_cmd) + cmd
             runcmd = cmd + end_cmd
         if page == "/cmd_attack_update":
-            if not os.path.exists('/tmp/out'):
-                open('/tmp/out', 'w').close() 
-            with open('/tmp/out', 'r') as f:
+            if not os.path.exists('core/json/out'):
+                open('core/json/out', 'w').close() 
+            with open('core/json/out', 'r') as f:
                 self.pages["/cmd_attack_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_inspect":
             self.pages["/cmd_inspect"] = "<pre>Waiting for inspecting results...</pre>"
             target = pGet["target"]
             target=urllib.parse.unquote(target) 
-            runcmd = "("+python_version+" -i ufonet -i '"+target+"' "+ cmd_options + "|tee /tmp/out) &"
+            runcmd = "("+python_version+" -i ufonet -i "+shlex.quote(target)+" "+ cmd_options + "|tee core/json/out) &"
         if page == "/cmd_inspect_update":
-            if not os.path.exists('/tmp/out'):
-                open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            if not os.path.exists('core/json/out'):
+                open('core/json/out', 'w').close()
+            with open('core/json/out', 'r') as f:
                 self.pages["/cmd_inspect_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_abduction":
             self.pages["/cmd_abduction"] = "<pre>Waiting for abduction results...</pre>"
             target = pGet["target"]
             target=urllib.parse.unquote(target)
-            runcmd = "("+python_version+" -i ufonet -x '"+target+"' "+ cmd_options + "|tee /tmp/out) &"
+            runcmd = "("+python_version+" -i ufonet -x "+shlex.quote(target)+" "+ cmd_options + "|tee core/json/out) &"
         if page == "/cmd_abduction_update":
-            if not os.path.exists('/tmp/out'):
-                open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            if not os.path.exists('core/json/out'):
+                open('core/json/out', 'w').close()
+            with open('core/json/out', 'r') as f:
                 self.pages["/cmd_abduction_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_harvest":
             self.pages["/cmd_harvest"] = "<div style='text-align:center;padding:20px'>Waiting for harvest results...</div>"
             domain = urllib.parse.unquote(pGet.get("domain", "")).strip()
-            runcmd = "("+python_version+" -i ufonet --harvest "+shlex.quote(domain)+" "+ cmd_options + "|tee /tmp/out; echo '[Info] [AI] End of harvest.' >> /tmp/out) &"
+            runcmd = "("+python_version+" -i ufonet --harvest "+shlex.quote(domain)+" "+ cmd_options + "|tee core/json/out; echo '[Info] [AI] End of harvest.' >> core/json/out) &"
         if page == "/cmd_harvest_update":
-            if not os.path.exists('/tmp/out'):
-                open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            if not os.path.exists('core/json/out'):
+                open('core/json/out', 'w').close()
+            with open('core/json/out', 'r') as f:
                 self.pages["/cmd_harvest_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_xray":
             self.pages["/cmd_xray"] = "<div style='text-align:center;padding:20px'>Waiting for X-Ray results&hellip;<br><small>[root required] type the sudo password in the terminal</small></div>"
-            open('/tmp/out', 'w').close()
+            open('core/json/out', 'w').close()
             target = urllib.parse.unquote(pGet.get("target", "")).strip()
             ports = urllib.parse.unquote(pGet.get("ports", "")).strip()
             xp = (" --xray-ps "+shlex.quote(ports)) if ports else ""
-            runcmd = "(sudo "+python_version+" -u -i ufonet --xray "+shlex.quote(target)+xp+" "+ cmd_options + "|tee /tmp/out; echo '[Info] [AI] End of xray.' >> /tmp/out) &"
+            runcmd = "(sudo "+python_version+" -u -i ufonet --xray "+shlex.quote(target)+xp+" "+ cmd_options + "|tee core/json/out; echo '[Info] [AI] End of xray.' >> core/json/out) &"
         if page == "/cmd_xray_update":
-            if not os.path.exists('/tmp/out'):
-                open('/tmp/out', 'w').close()
-            with open('/tmp/out', 'r') as f:
+            if not os.path.exists('core/json/out'):
+                open('core/json/out', 'w').close()
+            with open('core/json/out', 'r') as f:
                 self.pages["/cmd_xray_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_stop":
             self.pages["/cmd_stop"] = "<pre>[AI] Operation halted.</pre>"
             try:
-                subprocess.call("pkill -f \"ufonet -a '\"; pkill -f \"ufonet -m '\"; pkill -f \"ufonet -i '\"; pkill -f \"ufonet -x '\"; pkill -f \"ufonet --harvest '\"; pkill -f \"ufonet --xray '\"", shell=True)
+                subprocess.call("pkill -f \"ufonet -a \"; pkill -f \"ufonet -m \"; pkill -f \"ufonet -i \"; pkill -f \"ufonet -x \"; pkill -f \"ufonet --harvest \"; pkill -f \"ufonet --xray \"", shell=True)
             except Exception:
                 pass
+        if page == "/streams":
+            try:
+                _start = str(int(pGet.get("start", "0")))
+            except Exception:
+                _start = "0"
+            _url = "https://video.hardlimit.com/api/v1/video-channels/thehackerstyle/videos?count=100&start=" + _start + "&sort=-publishedAt"
+            try:
+                self.pages["/streams"] = requests.get(_url, timeout=15).text
+            except Exception:
+                self.pages["/streams"] = '{"total":0,"data":[]}'
         ctype = "text/html"
         if page.find(".js") != -1:
             ctype = "application/javascript"
@@ -950,6 +1021,10 @@ function runCommandX(cmd,params) {
             ctype = "image/png"
         elif page.find(".css") != -1:
             ctype = "text/css"
+        if page.startswith("/cmd_"):
+            ctype = "text/plain"
+        if page == "/streams":
+            ctype = "application/json"
         if page in self.pages:
             return dict(run=runcmd, code="200 OK", html=self.pages[page], ctype=ctype)
         return dict(run=runcmd, code="404 Error", html="404 Error<br><br>Page not found...", ctype=ctype)

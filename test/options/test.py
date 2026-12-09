@@ -36,10 +36,10 @@ if missing:
 r = subprocess.run([sys.executable, "ufonet", "--version"], capture_output=True, text=True, timeout=10)
 if r.returncode != 0:
     err.append(f"--version exited {r.returncode}")
-if "2.1" not in r.stdout:
-    err.append("--version output missing '2.1'")
-if "W4Rr00M" not in r.stdout:
-    err.append("--version output missing 'W4Rr00M'")
+if "2.2" not in r.stdout:
+    err.append("--version output missing '2.2'")
+if "Ali3n AC4d3My" not in r.stdout:
+    err.append("--version output missing 'Ali3n AC4d3My'")
 
 print(f"--help flags found: {len(EXPECTED_FLAGS) - len(missing)} / {len(EXPECTED_FLAGS)}")
 print(f"--version output: {r.stdout.strip()}")

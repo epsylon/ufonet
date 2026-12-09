@@ -301,6 +301,7 @@ R.Bezier = R.Layer.extend({
 			end = this._map.latLngToLayerPoint(this._latlngs[1]),
 			cp = this.getControlPoint(start, end);
 
+		if (!start || !end || !cp) return;
 		this._path = this._paper.path('M' + start.x + ' ' + start.y + 'Q' + cp.x + ' ' + cp.y + ' ' + end.x + ' ' + end.y)
 			.attr(this._attr)
 			.toBack();
@@ -310,8 +311,8 @@ R.Bezier = R.Layer.extend({
 
 	getControlPoint: function(start, end) {
 		var cp = { x: 0, y: 0 };
-		cp.x = start.x + (end.x - [start.x]) / 2;
-		cp.y = start.y + (end.y - [start.y]) / 2;
+		cp.x = start.x + (end.x - start.x) / 2;
+		cp.y = start.y + (end.y - start.y) / 2;
 		var amp = 0;
 
 		if (this.closeTo(start.x, end.x) && !this.closeTo(start.y, end.y)) {
@@ -350,6 +351,7 @@ R.BezierAnim = R.Layer.extend({
 		if(this._path) this._path.remove();
 		if(this._sub) this._sub.remove();
 		
+		if (!this._latlngs || !this._latlngs[0] || !this._latlngs[1]) return;
 		var self = this,
 			start = this._map.latLngToLayerPoint(this._latlngs[0]),
 			end = this._map.latLngToLayerPoint(this._latlngs[1]),
@@ -389,8 +391,8 @@ R.BezierAnim = R.Layer.extend({
 
 	getControlPoint: function(start, end) {
 		var cp = { x: 0, y: 0 };
-		cp.x = start.x + (end.x - [start.x]) / 2;
-		cp.y = start.y + (end.y - [start.y]) / 2;
+		cp.x = start.x + (end.x - start.x) / 2;
+		cp.y = start.y + (end.y - start.y) / 2;
 		var amp = 0;
 
 		if (this.closeTo(start.x, end.x) && !this.closeTo(start.y, end.y)) {
@@ -425,7 +427,7 @@ R.FeatureGroup = L.FeatureGroup.extend({
 
 		this._set = this._map._paper.set();
 
-		for(i in this._layers) {
+		for(var i in this._layers) {
 			this._set.push(this._layers[i]._set);
 		}
 	},

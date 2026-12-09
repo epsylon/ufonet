@@ -66,10 +66,14 @@ class Doll(Thread):
         f.close()
 
     def data_arrived(self, data):
-        data.split("\n")[0]
         self.check_zombie(data)
+        try:
+            if os.path.exists("mothership") and os.path.getsize("mothership") > 10485760:
+                return
+        except Exception:
+            pass
         f = open("mothership", 'a') # append data mothership stream
-        f.write(data)
+        f.write(data[:65536])
         f.close()
 
     def check_zombie(self, data): # check for requests received by a zombie

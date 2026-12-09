@@ -1,6 +1,6 @@
 <center>
 <table cellpadding="24" cellspacing="25" border="1">
-<tr><td><pre><table><tr><td><center><pre><h1><u>UFONet F.A.Q. v2.1 [Revision: 11/2026]</u></h1>Full Version online: <a href="https://ufonet.03c8.net/FAQ.html">https://ufonet.03c8.net/FAQ.html</a><a href="/"></center></td></tr><tr><td><pre><ul><hr>
+<tr><td><pre><table><tr><td><center><pre><h1><u>UFONet F.A.Q. v2.2 [Revision: 12/2026]</u></h1>Full Version online: <a href="https://ufonet.03c8.net/FAQ.html">https://ufonet.03c8.net/FAQ.html</a><a href="/"></center></td></tr><tr><td><pre><ul><hr>
 <li><b>What is UFONet?</b></li>
 It is a toolkit designed to launch <a href="https://en.wikipedia.org/wiki/Distributed_denial-of-service" target="_blank">DDoS</a> and <a href="https://en.wikipedia.org/wiki/Denial-of-service_attack" target="_blank">DoS</a> attacks.
 
@@ -116,7 +116,6 @@ Yes, you can.
  - RIPV1:      <a href="https://en.wikipedia.org/wiki/Routing_Information_Protocol" target="_blank">https://en.wikipedia.org/wiki/Routing_Information_Protocol</a>
  - SPRAY:      <a href="https://en.wikipedia.org/wiki/Denial-of-service_attack#Reflected_attack" target="_blank">https://en.wikipedia.org/wiki/Denial-of-service_attack#Reflected_attack</a>
  - MIDDLEBOX:  <a href="https://en.wikipedia.org/wiki/Network_middlebox" target="_blank">https://en.wikipedia.org/wiki/Network_middlebox</a>
- - DBSTRESS:   <a href="https://en.wikipedia.org/wiki/SQL_injection" target="_blank">https://en.wikipedia.org/wiki/SQL_injection</a>
  - GETBULK:    <a href="https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol" target="_blank">https://en.wikipedia.org/wiki/Simple_Network_Management_Protocol</a>
 
 [ DoS] direct floods:
@@ -124,6 +123,7 @@ Yes, you can.
  - LORIS:      <a href="https://en.wikipedia.org/wiki/Slowloris_(software)" target="_blank">https://en.wikipedia.org/wiki/Slowloris_(software)</a>
  - SLOWREAD:   <a href="https://en.wikipedia.org/wiki/Slowloris_(software)" target="_blank">https://en.wikipedia.org/wiki/Slowloris_(software)</a>
  - GOLDENEYE:  <a href="https://en.wikipedia.org/wiki/Denial-of-service_attack#Application-layer_attacks" target="_blank">https://en.wikipedia.org/wiki/Denial-of-service_attack#Application-layer_attacks</a>
+ - DBSTRESS:   <a href="https://en.wikipedia.org/wiki/Stress_testing_(software)" target="_blank">https://en.wikipedia.org/wiki/Stress_testing_(software)</a>
  - RAPIDRESET: <a href="https://en.wikipedia.org/wiki/HTTP/2" target="_blank">https://en.wikipedia.org/wiki/HTTP/2</a>
  - UFOSYN:     <a href="https://en.wikipedia.org/wiki/SYN_flood" target="_blank">https://en.wikipedia.org/wiki/SYN_flood</a>
  - XMAS:       <a href="https://en.wikipedia.org/wiki/Christmas_tree_packet" target="_blank">https://en.wikipedia.org/wiki/Christmas_tree_packet</a>
@@ -137,14 +137,22 @@ Yes, you can.
  - UFOUDP:     <a href="https://en.wikipedia.org/wiki/UDP_flood_attack" target="_blank">https://en.wikipedia.org/wiki/UDP_flood_attack</a>
  - SACKPANIC:  <a href="https://en.wikipedia.org/wiki/Transmission_Control_Protocol" target="_blank">https://en.wikipedia.org/wiki/Transmission_Control_Protocol</a>
  - RUDY:       <a href="https://en.wikipedia.org/wiki/R-U-Dead-Yet" target="_blank">https://en.wikipedia.org/wiki/R-U-Dead-Yet</a>
- - PIPELINE:   <a href="https://en.wikipedia.org/wiki/HTTP_pipelining" target="_blank">https://en.wikipedia.org/wiki/HTTP_pipelining</a></pre>
+ - PIPELINE:   <a href="https://en.wikipedia.org/wiki/HTTP_pipelining" target="_blank">https://en.wikipedia.org/wiki/HTTP_pipelining</a>
+ - DUKENUKE:   <a href="https://en.wikipedia.org/wiki/Sockstress" target="_blank">https://en.wikipedia.org/wiki/Sockstress</a>
+ - TELNETIAC:  <a href="https://en.wikipedia.org/wiki/Telnet" target="_blank">https://en.wikipedia.org/wiki/Telnet</a>
+ - ULTRAUDP:   <a href="https://en.wikipedia.org/wiki/UDP_flood_attack" target="_blank">https://en.wikipedia.org/wiki/UDP_flood_attack</a></pre>
 
 <hr>
 <li><b>Can I launch Extra Attacks without zombies?</b></li>
 Yes. Any Extra Attack can be launched standalone against a target via <code>-m TARGET</code>,
-and multiple mods can be concatenated in a single command:
-<pre>  sudo ./ufonet -m http://target.com --ssdp 50 --chargen 50 --loic 50</pre>
-If a mod has no resources (placeholder reflectors), UFONet informs you, skips it, and
+and multiple mods can be concatenated in a single command. 
+
+- Application-layer floods run as a normal user (non-root):
+<pre><b>  ./ufonet -m http://target.com --loic 50 --loris 50 --goldeneye 50 --rudy 50</b>
+
+- Raw-packet and reflection/amplification mods need root:
+
+<b>  sudo ./ufonet -m http://target.com --ssdp 50 --chargen 50 --smurf 50</b></pre>If a mod has no resources (placeholder reflectors), UFONet informs you, skips it, and
 continues with the next mod in the chain.
 
 <hr>

@@ -115,9 +115,9 @@ class Abductor(object):
             req = urllib.request.Request(target, None, headers)
             if self.ufonet.options.proxy: # set proxy
                 self.proxy_transport(self.ufonet.options.proxy)
-                target_reply = urllib.request.urlopen(req, context=self.ctx).read().decode('utf-8')
+                target_reply = urllib.request.urlopen(req).read().decode('utf-8')
             else:
-                target_reply = urllib.request.urlopen(req, context=self.ctx).read().decode('utf-8')
+                target_reply = urllib.request.urlopen(req).read().decode('utf-8')
         except Exception: 
             return #sys.exit(2)
         if target_reply == "": # no records found
