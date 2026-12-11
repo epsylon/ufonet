@@ -22,9 +22,12 @@ def build_payload(size):
     return os.urandom(bounded_int(size, "payload size", 1, MAX_PAYLOAD))
 
 class ULTRAUDP(object):
-    def __init__(self, concurrency=32, timeout=10.0, payload_size=512, allow_private=False):
+    def __init__(self, concurrency=32, timeout=10.0, payload_size=512, allow_private=False, config=None):
+        self.config = config
         self.concurrency = effective_concurrency(bounded_int(concurrency, "concurrency", 1, MAX_CONCURRENCY))
         self.timeout = bounded_float(timeout, "timeout", 0.1, 60.0)
+        if config is not None and config.timeout:
+            self.timeout = bounded_float(config.timeout, "timeout", 0.1, 60.0)
         self.payload_size = bounded_int(payload_size, "payload size", 1, MAX_PAYLOAD)
         self.allow_private = bool(allow_private)
 
@@ -38,6 +41,8 @@ class ULTRAUDP(object):
                         sock = socket.socket(family, socket.SOCK_DGRAM)
                         sock.settimeout(self.timeout)
                     sock.sendto(payload, (host, port))
+                    if self.config is not None:
+                        self.config.pace()
                     stats.increment("datagrams")
                     stats.increment("bytes", len(payload))
                 except Exception:

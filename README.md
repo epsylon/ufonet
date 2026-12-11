@@ -182,6 +182,24 @@ and on the Layer3 (Network) abusing the protocol.
 
 ----------
 
+####  Sharing your botnet:
+
+  Several UFONet 'motherships' can share their validated 'zombies' with each other,
+  peer-to-peer, with no central server. Each exchange is signed (HMAC) with a shared
+  key, so a 'mothership' only ingests 'zombies' from peers that hold the same key.
+
+  Run it from the CLI:
+
+       ./ufonet --community --community-peers "https://node1/community,https://node2/community"
+
+  or use the SWARM tab in the Web GUI.
+
+  The shared key is read from the 'UFONET_COMMUNITY_KEY' environment variable, or from
+  'core/json/community.key' (auto-generated on first use). Share that key only with the
+  'motherships' you trust.
+
+----------
+
 ####  License:
 
   UFONet is released under the GPLv3. You can find the full license text
@@ -191,15 +209,17 @@ in the [LICENSE](./docs/LICENSE) file.
 
 ####  Screenshots (current version!):
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-1.png "UFONet CLI - WARROOM1")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-federation-0.png "UFONet CLI - FEDERATION1")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-2.png "UFONet CLI - WARROOM2")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-federation-1.png "UFONet CLI - FEDERATION2")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-mothership.png "UFONet Academy - MOTHERSHIP")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-federation-mothership.png "UFONet Federation - MOTHERSHIP")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-explore.png "UFONet Academy - EXPLORE")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-federation-swarm.png "UFONet Federation - SWARM")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-botnet.png "UFONet Academy - BOTNET")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-federation-botnet.png "UFONet Federation - BOTNET")
 
-  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-academy-attack.png "UFONet Academy - ATTACK")
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-federation-explore.png "UFONet Federation - EXPLORE")
+
+  ![UFONet](https://ufonet.03c8.net/ufonet/ufonet-federation-attack.png "UFONet Federation - ATTACK")
 

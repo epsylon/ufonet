@@ -126,7 +126,7 @@ class AjaxMap(object):
                 f=open("maps.downloadmsg","wb")
                 f.write("".encode('utf-8'))
                 f.close()
-                print("[Info] [AI] [Control] GeoIP data download started! -> [OK!]\n")
+                print("[Info] [AI] [Control] GeoIP data download started! -> [OK!]")
             self._geoipstatus='downloading'
         elif os.path.isdir('maps'):
             city_db, asn_db = geo_db_paths()
@@ -178,7 +178,7 @@ class AjaxMap(object):
         self._geoipstatus="downloading"
         fetched = False
         for _name, _url in (("Turina Server", self.geo_db_mirror1), ("GitHub Release", self.geo_db_mirror2)):
-            print("\n[Info] [AI] Fetching maps from '"+_name+"':", _url + "\n")
+            print("[Info] [AI] Fetching maps from '"+_name+"':", _url)
             if self.retrieve(_url, 'maps.tar.gz') and os.path.exists('maps.tar.gz') and os.path.getsize('maps.tar.gz') > 1000000:
                 fetched = True
                 break
@@ -191,7 +191,7 @@ class AjaxMap(object):
         except Exception:
             print(("[Error] [AI] Something wrong extracting maps! -> [Aborting!]"), "\n")
             return False
-        print("\n[Info] [AI] [Control] GeoIP maps and databases -> [OK!]\n")
+        print("[Info] [AI] [Control] GeoIP maps and databases -> [OK!]")
         # set geoip data sources
         city_db, asn_db = geo_db_paths()
         if city_db is None:
@@ -321,7 +321,9 @@ class AjaxMap(object):
         if 'fetchgeoip' in list(pGet.keys()):
             if self.get_status() == "nomap":
                 self.download_maps()
-                return "[Info] [AI] [Control] Geoip data download! -> [OK!]<br/>"
+            if self.get_status() == "ok":
+                return "[Info] [AI] [Control] GeoIP data ready -> [OK!]<br/><script>location.reload()</script>"
+            return "[Info] [AI] [Control] GeoIP data download in progress... -> [Waiting!]<br/>"
         if 'stats' in list(pGet.keys()):
             stat='<script>$(".ufo_stat_div").show()</script>'
             if os.path.exists('core/json/ufonet.html'):

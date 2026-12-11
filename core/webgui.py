@@ -31,7 +31,7 @@ check_ip_service1 = 'https://api.ipify.org'
 check_ip_service2 = 'https://icanhazip.com'
 check_ip_service3 = 'https://ifconfig.me/ip'
 
-torrent_seed = "https://ufonet.03c8.net/ufonet/ufonet-v2.2.tar.gz.torrent" # current torrent seed [OK! 04/12/2026]
+torrent_seed = "https://ufonet.03c8.net/ufonet/ufonet-v2.3.tar.gz.torrent" # current torrent seed
 
 links_msg_sep = "#L#" # links stream separator
 streams_msg_sep = "#S#" # streams stream separator
@@ -40,6 +40,14 @@ badkeys = [";", "/"] # some bad keys
 
 host = "0.0.0.0"
 port = 9999
+
+def _request_path(req):
+    try:
+        line = req.split(b"\r\n", 1)[0].decode('utf-8', 'replace')
+    except Exception:
+        return ""
+    parts = line.split(" ")
+    return parts[1].split("?")[0] if len(parts) > 1 else ""
 
 class ClientThread(threading.Thread):
     def __init__(self, ip, port, socket, srv_host=None):
@@ -50,11 +58,38 @@ class ClientThread(threading.Thread):
         self.srv_host = srv_host
         self.pages = Pages()
 
+    def _recv_request(self):
+        buf = self.socket.recv(2048)
+        if not buf:
+            return b""
+        head_end = buf.find(b"\r\n\r\n")
+        if head_end == -1:
+            return buf
+        length = 0
+        for ln in buf[:head_end].decode('utf-8', 'replace').split("\r\n")[1:]:
+            if ln.lower().startswith("content-length:"):
+                try:
+                    length = int(ln.split(":", 1)[1].strip())
+                except ValueError:
+                    length = 0
+                break
+        have = len(buf) - head_end - 4
+        while 0 <= have < length and have < 1048576:
+            chunk = self.socket.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+            have += len(chunk)
+        return buf
+
     def run(self):
         try:
             self.socket.settimeout(15)
-            req = self.socket.recv(2048)
+            req = self._recv_request()
         except Exception:
+            self.socket.close()
+            return
+        if not req:
             self.socket.close()
             return
         if not self._origin_ok(req):
@@ -65,7 +100,10 @@ class ClientThread(threading.Thread):
             self.socket.close()
             return
         os.makedirs("core/json", exist_ok=True)
-        res = self.pages.get(req)
+        if _request_path(req) == "/community":
+            res = self.pages.community(req)
+        else:
+            res = self.pages.get(req)
         if res is None:
             self.socket.close()
             return
@@ -98,6 +136,8 @@ class ClientThread(threading.Thread):
         sfs = headers.get("sec-fetch-site", "")
         if sfs and sfs not in ("same-origin", "none"):
             return False
+        if _request_path(req) == "/community":
+            return True
         loopback = (not self.srv_host) or str(self.srv_host) in ("127.0.0.1", "localhost")
         if loopback:
             allowed = ("127.0.0.1:"+str(port), "localhost:"+str(port))
@@ -195,7 +235,7 @@ class Pages():
         except Exception:
             _mottos = []
         mottos_js = json.dumps(_mottos)
-        return render("templates/deck.html", SWARM=swarm, RANK=self.ranking, LOGO=self.ufonet_logo_img, ALIEN=self.alien_botnet_img, A_EXPLORE=self.alien_explore_img, A_ATTACK=self.alien_attack_img, MOTTOS_JS=mottos_js, DEMO_JS=self._demo_drone_js(), STATS_PANEL=self._stats_panel(), SHIP_MUSEUM=self.ship_museum, SHIP_FAQ=self.ship_faq, SHIP_SUPPORT=self.ship_support, SHIP_CODE=self.ship_code, SHIP_STREAMS=self.ship_streams, SHIP_ARCHITECT=self.ship_architect, FAQ_HTML=self.faq_html, AUTHOR_HTML=self.author_html, CACHE_BUST=str(int(time.time())))
+        return render("templates/deck.html", SWARM=swarm, RANK=self.ranking, LOGO=self.ufonet_logo_img, ALIEN=self.alien_botnet_img, A_EXPLORE=self.alien_explore_img, A_ATTACK=self.alien_attack_img, A_SWARM=self.alien_swarm_img, MOTTOS_JS=mottos_js, DEMO_JS=self._demo_drone_js(), STATS_PANEL=self._stats_panel(), SHIP_MUSEUM=self.ship_museum, SHIP_FAQ=self.ship_faq, SHIP_SUPPORT=self.ship_support, SHIP_CODE=self.ship_code, SHIP_STREAMS=self.ship_streams, SHIP_ARCHITECT=self.ship_architect, FAQ_HTML=self.faq_html, AUTHOR_HTML=self.author_html, CACHE_BUST=str(int(time.time())))
 
     def __init__(self):
         self.agents_file = 'core/txt/user-agents.txt' # set source path to retrieve user-agents
@@ -279,6 +319,7 @@ class Pages():
         self.alien_explore_img = open("core/images/aliens/explore.txt").read()
         self.alien_botnet_img = open("core/images/aliens/botnet.txt").read()
         self.alien_attack_img = open("core/images/aliens/attack.txt").read()
+        self.alien_swarm_img = open("core/images/aliens/swarm.txt").read()
         self.ship_museum = open("core/images/naves/museum.txt").read()
         self.ship_faq = open("core/images/naves/faq.txt").read()
         self.ship_support = open("core/images/naves/support.txt").read()
@@ -738,6 +779,34 @@ function runCommandX(cmd,params) {
                         params[var] = value
         return params
 
+    def community(self, request):
+        from core import _community
+        key = _community.resolve_key(getattr(self, 'options', None))
+        try:
+            text = request.decode('utf-8', 'replace')
+        except Exception:
+            text = str(request)
+        head, _, body = text.partition("\r\n\r\n")
+        parts = head.split("\r\n", 1)[0].split(" ")
+        method = parts[0] if parts else ""
+        if method == "POST":
+            try:
+                incoming = json.loads(body)
+            except Exception:
+                return dict(code="400 Bad Request", ctype="application/json", html=json.dumps({"status": "error", "reason": "invalid json"}))
+            payload = _community.verify(key, incoming)
+            if payload is None:
+                return dict(code="400 Bad Request", ctype="application/json", html=json.dumps({"status": "error", "reason": "invalid signature"}))
+            zombies = payload.get('zombies') or []
+            try:
+                cap = int(getattr(self.options, 'community_max', None) or 100)
+            except Exception:
+                cap = 100
+            added = _community.merge(self.zombies_file, zombies, cap)
+            return dict(code="200 OK", ctype="application/json", html=json.dumps({"status": "ok", "received": len(zombies), "added": len(added)}))
+        zombies = _community.collect(self.zombies_file)
+        return dict(code="200 OK", ctype="application/json", html=_community.envelope(key, self.mothership_id, zombies).decode('utf-8'))
+
     def get(self, request):
         # set request options of the user
         cmd_options = "--proxy='" + self.rproxy + "' --user-agent='" + self.ruseragent + "' --referer='" + self.rreferer + "' --host='" + self.rhost + "' --timeout='" + self.rtimeout + "' --retries='" + self.rretries + "' --delay='" + self.rdelay +"'" + " --threads='"+self.threads+"'"
@@ -982,6 +1051,15 @@ function runCommandX(cmd,params) {
                 open('core/json/out', 'w').close()
             with open('core/json/out', 'r') as f:
                 self.pages["/cmd_harvest_update"] = "<pre>"+f.read()+"<pre>"
+        if page == "/cmd_community":
+            self.pages["/cmd_community"] = "<div style='text-align:center;padding:20px'>Waiting for community exchange...</div>"
+            peers = urllib.parse.unquote(pGet.get("peers", "")).strip()
+            runcmd = "("+python_version+" -i ufonet --community --community-peers "+shlex.quote(peers)+" "+ cmd_options + "|tee core/json/out; echo '[Info] [AI] End of community sync.' >> core/json/out) &"
+        if page == "/cmd_community_update":
+            if not os.path.exists('core/json/out'):
+                open('core/json/out', 'w').close()
+            with open('core/json/out', 'r') as f:
+                self.pages["/cmd_community_update"] = "<pre>"+f.read()+"<pre>"
         if page == "/cmd_xray":
             self.pages["/cmd_xray"] = "<div style='text-align:center;padding:20px'>Waiting for X-Ray results&hellip;<br><small>[root required] type the sudo password in the terminal</small></div>"
             open('core/json/out', 'w').close()

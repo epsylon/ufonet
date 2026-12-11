@@ -1,6 +1,6 @@
 <center>
 <table cellpadding="24" cellspacing="25" border="1">
-<tr><td><pre><table><tr><td><center><pre><h1><u>UFONet F.A.Q. v2.2 [Revision: 12/2026]</u></h1>Full Version online: <a href="https://ufonet.03c8.net/FAQ.html">https://ufonet.03c8.net/FAQ.html</a><a href="/"></center></td></tr><tr><td><pre><ul><hr>
+<tr><td><pre><table><tr><td><center><pre><h1><u>UFONet F.A.Q. v2.3 [Revision: 12/2026]</u></h1>Full Version online: <a href="https://ufonet.03c8.net/FAQ.html">https://ufonet.03c8.net/FAQ.html</a><a href="/"></center></td></tr><tr><td><pre><ul><hr>
 <li><b>What is UFONet?</b></li>
 It is a toolkit designed to launch <a href="https://en.wikipedia.org/wiki/Distributed_denial-of-service" target="_blank">DDoS</a> and <a href="https://en.wikipedia.org/wiki/Denial-of-service_attack" target="_blank">DoS</a> attacks.
 
@@ -154,6 +154,15 @@ and multiple mods can be concatenated in a single command.
 
 <b>  sudo ./ufonet -m http://target.com --ssdp 50 --chargen 50 --smurf 50</b></pre>If a mod has no resources (placeholder reflectors), UFONet informs you, skips it, and
 continues with the next mod in the chain.
+
+<hr>
+<li><b>How can I share 'zombies' with other UFONet motherships?</b></li>
+Motherships can exchange their validated 'zombies' peer-to-peer, with no central server.
+Each exchange is signed (HMAC) with a shared key, so a mothership only ingests 'zombies' from
+peers that hold that key. Run it from the CLI, or from the <b>SWARM</b> tab in the GUI:
+<pre><b>  ./ufonet --community --community-peers "https://node1/community,https://node2/community"</b></pre>
+The shared key comes from the <code>UFONET_COMMUNITY_KEY</code> environment variable or from
+<code>core/json/community.key</code> (auto-generated on first use).
 
 <hr>
 <li><b>Where can I report a bug?</b></li>

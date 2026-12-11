@@ -141,6 +141,31 @@ If your answer is 'Y', the file: "botnet/zombies.txt" will be updated.
      + attack yourself:     ./ufonet --attack-me
 
 ###############################
+# Sharing botnet
+###############################
+
+Several UFONet 'motherships' can share their validated 'zombies' with each other, peer-to-peer,
+with no central server. Each exchange is signed (HMAC) with a shared key, so a 'mothership' only
+ingests 'zombies' from peers that hold the same key.
+
+Launch it with:
+
+       ./ufonet --community --community-peers "https://node1/community,https://node2/community"
+
+You can also do it from the SWARM tab in the Web GUI.
+
+The shared key is read from the 'UFONET_COMMUNITY_KEY' environment variable, or from
+'core/json/community.key' (auto-generated on first use). Share that key only with the
+'motherships' you trust.
+
+  -------------
+  Examples:
+
+     + with peers:        ./ufonet --community --community-peers "https://node1/community,https://node2/community"
+     + with verbose:      ./ufonet --community --community-peers "https://node1/community" -v
+     + with proxy TOR:    ./ufonet --community --community-peers "https://node1/community" --proxy="http://127.0.0.1:8118"
+
+###############################
 # Inspecting a target
 ###############################
 
@@ -366,6 +391,14 @@ This will open a tab on your default browser with the "Command Deck", a single-p
 ###############################
 # Timelog
 ###############################
+
+--------------------------
+11.12.2026 : v.2.3 (St4RSh1p F3d3R4t10n!)
+--------------------------
+ + Community: share validated 'zombies' peer-to-peer between motherships (--community) + SWARM GUI tab
+ + Harvest now also recruits 'aliens' (POST form-handlers) into the botnet
+ + Extra Attacks now honor the global request options (proxy, user-agent, X-Forwarded-For, timeout...)
+ + GUI botnet map auto-refreshes after the GeoIP download (no restart needed)
 
 --------------------------
 04.12.2026 : v.2.2 (Ali3n AC4d3My B0Tn€T!)

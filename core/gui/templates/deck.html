@@ -11,15 +11,16 @@
 <div id="boot"><img src="data:image/png;base64,{{LOGO}}"><div class="b1">◢ UFONET MOTHERSHIP ◣</div><div class="b3" id="bootmotto"></div><div class="bw">This code is NOT for educational purpose!!!</div><div class="bbar"><i></i></div></div>
 <div class="deck">
   <div class="topbar">
-    <a class="brand" href="/"><img src="data:image/png;base64,{{LOGO}}">UFONET <span class="vnum">/v2.2/</span> <span class="v">[ Ali3n AC4d3My B0Tn€T ]</span></a>
+    <a class="brand" href="/"><img src="data:image/png;base64,{{LOGO}}">UFONET <span class="vnum">/v2.3/</span> <span class="v">[ St4RSh1p F3d3R4t10n! ]</span></a>
     <span class="spacer"></span>
     <span class="rank">RANKING · {{RANK}}</span><span class="rec livetop" onclick="launchInvaders()"><i></i>LIVE</span>
   </div>
 
   <div class="rail">
     <a class="station on" data-view="mothership"><span class="ic">⌖</span><div>MOTHERSHIP<small>base</small></div></a>
-    <a class="station" data-view="explore"><span class="ic">◈</span><div>EXPLORE<small>recon</small></div></a>
+    <a class="station" data-view="swarm"><span class="ic">◆</span><div>SWARM<small>community</small></div></a>
     <a class="station" data-view="botnet"><span class="ic">◉</span><div>BOTNET<small>tactical map</small></div></a>
+    <a class="station" data-view="explore"><span class="ic">◈</span><div>EXPLORE<small>recon</small></div></a>
     <a class="station alert" data-view="attack"><span class="ic">⚡</span><div>ATTACK<small>weapons</small></div></a>
   </div>
 
@@ -37,6 +38,18 @@
       <div id="author_src" style="display:none">{{AUTHOR_HTML}}</div>
       <div id="mov" class="mov" style="display:none"><button class="movx" onclick="closeMov()">✕</button><div id="movc" class="movc"></div></div>
       <div id="vlb" class="vlb" style="display:none"><button class="movx" onclick="closeVlb()">✕</button><div class="vlbc" id="vlbc"></div></div>
+    </section>
+
+    <section class="view" id="v-swarm">
+      <div class="center form">
+        <div class="hd">◆ SWARM · community</div>
+        <div class="field"><label>PEERS</label><input type="text" id="community_peers" placeholder="https://node1/community,https://node2/community"><button id="swarm_button" class="fire sm" onclick="swarmSync()">◤ SYNC ◢</button><button id="swarm_stop" class="stop sm" onclick="stopAll()">◼ STOP</button></div>
+        <div class="reconfeed" id="swarmfeed">◆ signed 'zombie' exchange between motherships — set peers and SYNC…</div>
+      </div>
+      <div class="side">
+        <div class="panel clip alien"><div class="scr"><img class="alienimg" src="data:image/png;base64,{{A_SWARM}}"><div class="atint"></div><div class="scan"></div><div class="aglow"></div></div></div>
+        {{STATS_PANEL}}
+      </div>
     </section>
 
     <!-- BOTNET: tactical map + swarm status -->

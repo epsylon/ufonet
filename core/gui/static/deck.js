@@ -97,8 +97,8 @@ function _attackRun(params){
   s.open('GET','/cmd_attack?'+params,true);s.send();
 }
 
-function _reconRun(startCmd,updCmd,query,label,clear,onDone,notice){
-  var f=document.getElementById('exfeed');
+function _reconRun(startCmd,updCmd,query,label,clear,onDone,notice,feedId){
+  var f=document.getElementById(feedId||'exfeed');
   if(f&&clear){f.innerHTML='';}
   if(f){var d=document.createElement('div');d.className='rfl';d.textContent='> '+label;f.appendChild(d);}
   if(f&&notice){var n=document.createElement('div');n.className='rfnote';n.textContent=notice;f.appendChild(n);}
@@ -149,6 +149,13 @@ function xrayFire(){
   _st('a-mode','PORT SCAN');_st('a-status','SCANNING');
   _log('[AI] X-Ray port scan on '+t+(ps?(' ['+ps+']'):'')+' ...');_opToggle('xray_button','xray_stop',true);
   _reconRun('cmd_xray','cmd_xray_update',q,'xray · '+t,true,function(){_st('a-status','DONE');_opToggle('xray_button','xray_stop',false);},'ROOT REQUIRED — if prompted, type the sudo password in the terminal where UFONet is running');
+}
+
+function swarmSync(){
+  var p=_val('community_peers');
+  if(!p){window.alert('Enter peer endpoints, e.g. https://node1/community,https://node2/community');return;}
+  _log('[AI] Community: signed zombie exchange with peers ...');_opToggle('swarm_button','swarm_stop',true);
+  _reconRun('cmd_community','cmd_community_update','peers='+encodeURIComponent(p),'community · sync',true,function(){_opToggle('swarm_button','swarm_stop',false);},null,'swarmfeed');
 }
 
 

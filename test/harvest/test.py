@@ -49,7 +49,36 @@ if got != EXPECTED:
 if len(vectors) != len(set(vectors)):
     err.append("harvest() returned duplicate vectors")
 
-print("params=%d vectors=%d" % (len(load), len(vectors)))
+ALIEN_CANNED = [
+    "https://example.com/search.php?q=cars",
+    "https://example.com/contact.php",
+    "https://example.com/index.html",
+    "https://example.com/news?id=5",
+    "https://example.com/search.php?q=<script>",
+]
+EXPECTED_ALIENS = {
+    "https://example.com/search.php?q=cars;$POST;q",
+    "https://example.com/contact.php;$POST;url",
+    "https://example.com/news?id=5;$POST;id",
+}
+
+H._SOURCES = {"canned": lambda d, l, p: list(ALIEN_CANNED)}
+H._probe_post = lambda u, timeout=5: True
+aliens = H.harvest_aliens("example.com", params={"q", "id"}, sources=["canned"])
+if set(aliens) != EXPECTED_ALIENS:
+    err.append("alien filtering mismatch:\n  missing=%s\n  extra=%s" % (EXPECTED_ALIENS - set(aliens), set(aliens) - EXPECTED_ALIENS))
+
+H._probe_post = lambda u, timeout=5: 'search' in u
+aliens = H.harvest_aliens("example.com", params={"q", "id"}, sources=["canned"])
+if set(aliens) != {"https://example.com/search.php?q=cars;$POST;q", "https://example.com/news?id=5;$POST;id"}:
+    err.append("alien probe mismatch (unconfirmed query candidates must survive): %s" % aliens)
+
+H._probe_post = lambda u, timeout=5: False
+aliens = H.harvest_aliens("example.com", params={"q", "id"}, sources=["canned"])
+if set(aliens) != {"https://example.com/search.php?q=cars;$POST;q", "https://example.com/news?id=5;$POST;id"}:
+    err.append("alien probe rejected query-less path hints: %s" % aliens)
+
+print("params=%d vectors=%d aliens=%d" % (len(load), len(vectors), len(EXPECTED_ALIENS)))
 for e in err:
     print("FAIL:", e)
 

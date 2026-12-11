@@ -16,7 +16,7 @@ _SETTINGS = Settings()
 
 DESCRIPTION = '\n{(D)enial(OFF)ensive(S)ervice[ToolKit]}-{by_(io=psy+/03c8.net)}'
 MOTTO = '  w3ap0n1z1ng l33t/h4ckt1v1sts/cr4ck3rs/sK1ds...\n    4 pWn1ng c0rrupt$/g0vs/evilC0rps...\n              8======D  $1nce: 2013 <-'
-VERSION = '\nVersion: 2.2 ' + "▼ " + '[AC4B] Ali3n AC4d3My B0Tn€T ' + "▼" + '\n'
+VERSION = '\nVersion: 2.3 ' + "▼ " + '[SSF] St4RSh1p F3d3R4t10n! ' + "▼" + '\n'
 
 TOOLS = ["CYPTER", "NETWORK", "XRAY", "INSPECTOR", "ABDUCTOR", "AI.BOTNET", "AI.GUI", "AI.STATS", "AI.EVASIVE"]
 WEAPONS = ["FRAGGLE", "TACHYON", "MONLIST", "SMURF", "SNIPER",
@@ -201,6 +201,9 @@ def build_parser():
     group7.add_argument("--no-scan", action="store_true", dest="disablescanner", help="Disable 'Scan shields' round check")
     group7.add_argument("--no-purge", action="store_true", dest="disablepurge", help="Disable 'Zombies purge' round check")
     group7.add_argument("--expire", dest="expire", help="Set expire time for 'Zombies purge' (default: 30)")
+    group10 = parser.add_argument_group("*Community*")
+    group10.add_argument("--community", action="store_true", dest="community", help="Share validated 'zombies' with other motherships (HMAC-signed exchange)")
+    group10.add_argument("--community-peers", dest="community_peers", metavar="PEERS", help="Community node endpoints (ex: 'https://node1/community,https://node2/community')")
     group8 = parser.add_argument_group("*Extra Attack(s)*")
     group8.add_argument("--fraggle", dest="fraggle", help="[DDoS] 'UDP amplification' (ex: --fraggle 101)", metavar="N")
     group8.add_argument("--tachyon", dest="tachyon", help="[DDoS] 'DNS amplification' (ex: --tachyon 101)", metavar="N")
@@ -250,7 +253,7 @@ def build_parser():
 def parse_args(user_args=None):
     parser = build_parser()
     options = parser.parse_args(user_args)
-    if (not options.test and not options.testrpc and not options.target and not options.target_list and not options.checktor and not options.testufonet and not options.mod_target and not options.inspect and not options.abduction and not options.update and not options.web and not options.attackme and not options.cryptomsg and not options.shownet and not options.xray and not options.timeline and not options.examples and not options.testoffline and not options.testall and not options.ai_agent and not options.harvest):
+    if (not options.test and not options.testrpc and not options.target and not options.target_list and not options.checktor and not options.testufonet and not options.mod_target and not options.inspect and not options.abduction and not options.update and not options.web and not options.attackme and not options.cryptomsg and not options.shownet and not options.xray and not options.timeline and not options.examples and not options.testoffline and not options.testall and not options.ai_agent and not options.harvest and not options.community):
         print('='*75, "\n")
         print("888     888 8888888888 .d88888b.  888b    888          888    ")
         print("888     888 888        d88P" "Y888b  8888b   888          888    ")

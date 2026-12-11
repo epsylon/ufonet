@@ -108,6 +108,57 @@ def _urlscan(domain, limit, params):
 
 _SOURCES = {'wayback': _wayback, 'commoncrawl': _commoncrawl, 'otx': _otx, 'urlscan': _urlscan}
 
+_ALIEN_HINTS = ('search', 'contact', 'login', 'signin', 'signup', 'register', 'subscribe',
+                'comment', 'reply', 'feedback', 'guestbook', 'vote', 'poll', 'trackback',
+                'pingback', 'xmlrpc', 'donate', 'share', 'submit', 'form', 'mail',
+                'message', 'newsletter', 'join', 'apply', 'order', 'checkout', 'support',
+                'ticket', 'report', 'upload', 'import', 'feed', 'rpc', 'soap')
+
+def _aggregate(domain, limit, params, sources, log):
+    raw = []
+    for s in (sources or ['wayback', 'commoncrawl', 'otx', 'urlscan']):
+        got = _SOURCES[s](domain, limit, params)
+        if log:
+            log('[Info] [AI] [HARVEST] ' + s + ' -> ' + str(len(got)) + ' url(s)')
+        raw += got
+    return raw
+
+def _junk(url):
+    return bool(re.search(r'[<>"\\\s]|%0[adAD]|%2[012]|%3[cCeE]|%5[cC]', url))
+
+def _alien_candidate(url):
+    parsed = urllib.parse.urlparse(url)
+    if parsed.query:
+        return True
+    path = parsed.path.lower()
+    return any(hint in path for hint in _ALIEN_HINTS)
+
+def _alien_field(url):
+    query = urllib.parse.urlparse(url).query
+    for pair in query.split('&'):
+        if not pair:
+            continue
+        name = re.sub(r'[^A-Za-z0-9_.\[\]-]', '', pair.split('=', 1)[0])
+        if 1 <= len(name) <= 40:
+            return name
+    return 'url'
+
+def _probe_post(url, timeout=5):
+    req = urllib.request.Request(url, method='OPTIONS', headers={'User-Agent': UA})
+    try:
+        rsp = urllib.request.urlopen(req, timeout=timeout)
+        headers = dict(rsp.headers)
+        code = rsp.getcode()
+    except urllib.error.HTTPError as exc:
+        headers = dict(exc.headers)
+        code = exc.code
+    except Exception:
+        return False
+    methods = (headers.get('Allow') or headers.get('Access-Control-Allow-Methods') or '').upper()
+    if 'POST' in methods:
+        return True
+    return code in (200, 204) and bool(urllib.parse.urlparse(url).query)
+
 def harvest(domain, params=None, limit=2000, sources=None, log=None):
     """Aggregate archived/known URLs for <domain> (Wayback + Common Crawl + OTX + URLScan),
     keep those whose query carries a redirect param (by name or URL-looking value), return
@@ -117,12 +168,7 @@ def harvest(domain, params=None, limit=2000, sources=None, log=None):
     if '://' in domain:
         domain = urllib.parse.urlparse(domain).netloc or domain
     domain = domain.strip().lower().split('/')[0]
-    raw = []
-    for s in (sources or ['wayback', 'commoncrawl', 'otx', 'urlscan']):
-        got = _SOURCES[s](domain, limit, params)
-        if log:
-            log('[Info] [AI] [HARVEST] ' + s + ' -> ' + str(len(got)) + ' url(s)')
-        raw += got
+    raw = _aggregate(domain, limit, params, sources, log)
     name_pat = re.compile(r'[?&](' + '|'.join(re.escape(p) for p in sorted(params, key=len, reverse=True)) + r')=', re.I) if params else None
     value_pat = re.compile(r'[?&][A-Za-z0-9_.\-\[\]%]+=(?=https?(?::|%3[aA])|%2[fF]%2[fF]|//)', re.I)
     seen = set()
@@ -130,7 +176,7 @@ def harvest(domain, params=None, limit=2000, sources=None, log=None):
     for u in raw:
         if '=' not in u or 'http' not in u:
             continue
-        if re.search(r'[<>"\\\s]|%0[adAD]|%2[012]|%3[cCeE]|%5[cC]', u):
+        if _junk(u):
             continue
         m = value_pat.search(u) or (name_pat.search(u) if name_pat else None)
         if not m:
@@ -140,3 +186,29 @@ def harvest(domain, params=None, limit=2000, sources=None, log=None):
             seen.add(vec)
             vectors.append(vec)
     return vectors
+
+def harvest_aliens(domain, params=None, limit=2000, sources=None, log=None, probe=True, probe_limit=40, probe_workers=8):
+    if params is None:
+        params = load_params()
+    if '://' in domain:
+        domain = urllib.parse.urlparse(domain).netloc or domain
+    domain = domain.strip().lower().split('/')[0]
+    raw = _aggregate(domain, limit, params, sources, log)
+    seen = set()
+    candidates = []
+    for u in raw:
+        if 'http' not in u or _junk(u) or not _alien_candidate(u):
+            continue
+        if u not in seen:
+            seen.add(u)
+            candidates.append(u)
+    if probe and candidates:
+        from concurrent.futures import ThreadPoolExecutor
+        head = candidates[:probe_limit]
+        with ThreadPoolExecutor(max_workers=probe_workers) as pool:
+            verdicts = list(pool.map(_probe_post, head))
+        kept = [u for u, ok in zip(head, verdicts) if ok or urllib.parse.urlparse(u).query]
+        kept += candidates[probe_limit:]
+    else:
+        kept = candidates
+    return [u + ';$POST;' + _alien_field(u) for u in kept]

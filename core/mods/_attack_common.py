@@ -9,7 +9,7 @@ You should have received a copy of the GNU General Public License along
 with UFONet; if not, write to the Free Software Foundation, Inc., 51
 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 """
-import ipaddress, socket, threading, time
+import ipaddress, random, socket, threading, time
 from pathlib import Path
 from urllib.parse import urlsplit
 try:
@@ -197,3 +197,131 @@ def parse_host_port(target, default_port=80):
     if not 1 <= int(port) <= 65535:
         raise AttackError("target port must be between 1 and 65535")
     return host, int(port)
+
+def random_public_ip():
+    try:
+        from core.randomip import RandomIP
+        return RandomIP()._generateip('')
+    except Exception:
+        return ".".join(str(random.randint(1, 254)) for _ in range(4))
+
+class AttackConfig:
+    def __init__(self, proxy=None, user_agent=None, referer=None, host=None,
+                 xforw=False, xclient=False, timeout=None, retries=0,
+                 threads=None, delay=0, rps=None, allow_private=False, workers=None):
+        self.proxy = str(proxy).strip() if proxy else None
+        self.user_agent = str(user_agent).strip() if user_agent else None
+        self.referer = str(referer).strip() if referer else None
+        self.host = str(host).strip() if host else None
+        self.xforw = bool(xforw)
+        self.xclient = bool(xclient)
+        try:
+            self.timeout = float(timeout) if timeout else None
+        except (TypeError, ValueError):
+            self.timeout = None
+        try:
+            self.retries = max(0, int(retries or 0))
+        except (TypeError, ValueError):
+            self.retries = 0
+        try:
+            self.threads = max(1, int(threads)) if threads else None
+        except (TypeError, ValueError):
+            self.threads = None
+        try:
+            self.delay = max(0.0, float(delay or 0))
+        except (TypeError, ValueError):
+            self.delay = 0.0
+        try:
+            self.rps = float(rps) if rps else None
+        except (TypeError, ValueError):
+            self.rps = None
+        self.allow_private = bool(allow_private)
+        try:
+            self.workers = max(1, int(workers)) if workers else None
+        except (TypeError, ValueError):
+            self.workers = None
+
+    @classmethod
+    def from_options(cls, options):
+        return cls(
+            proxy=getattr(options, "proxy", None),
+            user_agent=getattr(options, "agent", None),
+            referer=getattr(options, "referer", None),
+            host=getattr(options, "host", None),
+            xforw=getattr(options, "xforw", False),
+            xclient=getattr(options, "xclient", False),
+            timeout=getattr(options, "timeout", None),
+            retries=getattr(options, "retries", None),
+            threads=getattr(options, "threads", None),
+            delay=getattr(options, "delay", None),
+            rps=getattr(options, "rps", None),
+            allow_private=getattr(options, "allowprivate", False),
+            workers=getattr(options, "networkers", None),
+        )
+
+    def proxies(self):
+        if not self.proxy:
+            return None
+        return {"http": self.proxy, "https": self.proxy}
+
+    def headers(self, extra=None):
+        headers = dict(extra or {})
+        if self.user_agent:
+            headers["User-Agent"] = self.user_agent
+        if self.referer:
+            headers["Referer"] = self.referer
+        if self.host:
+            headers["Host"] = self.host
+        if self.xforw:
+            headers.setdefault("X-Forwarded-For", random_public_ip())
+        if self.xclient:
+            headers.setdefault("X-Client-IP", random_public_ip())
+        return headers
+
+    def connect_timeout(self, default=DEFAULT_CONNECT_TIMEOUT):
+        if self.timeout and self.timeout > 0:
+            return self.timeout
+        return default
+
+    def worker_count(self, default=DEFAULT_CONCURRENCY):
+        return effective_concurrency(self.workers or self.threads or default)
+
+    def pace(self, default=0.0):
+        wait = 0.0
+        if self.delay > 0:
+            wait = max(wait, self.delay)
+        if self.rps and self.rps > 0:
+            wait = max(wait, 1.0 / self.rps)
+        if wait <= 0:
+            wait = default
+        if wait > 0:
+            time.sleep(wait)
+
+def resolve_target_ip(target, allow_private=True):
+    host = str(target or "").strip()
+    if not host:
+        raise AttackError("target is empty")
+    try:
+        ip = socket.gethostbyname(host)
+    except Exception:
+        ip = None
+    if ip is None:
+        try:
+            import dns.resolver
+            from core._dns_pool import random_resolvers
+            resolver = dns.resolver.Resolver()
+            resolver.nameservers = random_resolvers(2)
+            netloc = urlsplit(host if "://" in host else "//" + host).netloc or host
+            for record in resolver.resolve(netloc, "A"):
+                ip = str(record)
+                break
+        except Exception:
+            ip = host
+    if not allow_private:
+        try:
+            parsed = ipaddress.ip_address(ip)
+        except ValueError:
+            parsed = None
+        if parsed is not None and not parsed.is_global:
+            raise AttackError("target resolves to a private, loopback, link-local, or otherwise special address (%s); use --allow-private for authorized lab testing" % ip)
+    return ip
